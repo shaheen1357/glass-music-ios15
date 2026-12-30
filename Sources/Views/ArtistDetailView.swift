@@ -25,7 +25,7 @@ struct ArtistDetailView: View {
             Section {
                 VStack(spacing: 12) {
                     ZStack {
-                        Circle().fill(Color(.systemGray5)).frame(width: 120, height: 120)
+                        Circle().fill(Color(.systemGray5)).frame(width: Layout.s(120), height: Layout.s(120))
                         Image(systemName: "music.mic").font(.system(size: 44)).foregroundStyle(.secondary)
                     }
                     Text(artist.name).font(.title2.bold()).multilineTextAlignment(.center)
@@ -46,9 +46,9 @@ struct ArtistDetailView: View {
                                 NavigationLink { AlbumDetailView(album: album) } label: {
                                     VStack(alignment: .leading, spacing: 6) {
                                         ArtworkView(id: album.id, data: album.artworkData, corner: 8)
-                                            .frame(width: 130, height: 130)
+                                            .frame(width: Layout.s(130), height: Layout.s(130))
                                         Text(album.title).font(.subheadline).lineLimit(1)
-                                            .frame(width: 130, alignment: .leading)
+                                            .frame(width: Layout.s(130), alignment: .leading)
                                     }
                                 }
                                 .buttonStyle(.plain)

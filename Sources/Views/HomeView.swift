@@ -11,7 +11,7 @@ struct HomeView: View {
     @State private var showSettings = false
     @State private var mixes: [Mix] = []
 
-    private let tile: CGFloat = 150
+    private let tile: CGFloat = Layout.s(150)
 
     private enum QuickItem: Identifiable {
         case playlist(Playlist)

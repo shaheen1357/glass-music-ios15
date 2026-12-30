@@ -413,7 +413,7 @@ struct AlbumDetailView: View {
             Section {
                 VStack(spacing: 14) {
                     ArtworkView(id: album.id, data: album.artworkData, corner: 12)
-                        .frame(width: 220, height: 220)
+                        .frame(width: Layout.s(220), height: Layout.s(220))
                         .shadow(color: .black.opacity(0.2), radius: 12, y: 6)
                     VStack(spacing: 4) {
                         Text(album.title).font(.title2.bold()).multilineTextAlignment(.center)

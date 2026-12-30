@@ -419,7 +419,7 @@ struct PlaylistDetailView: View {
         VStack(alignment: .leading, spacing: 14) {
             PlaylistCover(tracks: storedTracks, kind: playlist?.kind ?? .user, corner: 12,
                           coverData: playlist?.coverImageData)
-                .frame(width: 210, height: 210)
+                .frame(width: Layout.s(210), height: Layout.s(210))
                 .shadow(color: .black.opacity(0.2), radius: 12, y: 6)
                 .frame(maxWidth: .infinity)
 
@@ -704,7 +704,7 @@ struct EditPlaylistDetailsView: View {
                                     }
                                 }
                             }
-                            .frame(width: 160, height: 160)
+                            .frame(width: Layout.s(160), height: Layout.s(160))
                             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                         }
                         .buttonStyle(.plain)
