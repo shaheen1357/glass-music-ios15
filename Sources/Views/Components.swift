@@ -136,7 +136,7 @@ struct SleepStatusText: View {
     var body: some View {
         let now = Date()
         if let end = player.sleepEndDate, end > now {
-            Text(timerInterval: now...end, countsDown: true)
+            Text(end, style: .timer)
         } else if player.sleepAtTrackEnd {
             Text("End of Track")
         } else {
