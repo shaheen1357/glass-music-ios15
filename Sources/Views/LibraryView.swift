@@ -34,11 +34,11 @@ struct LibraryView: View {
             .navigationTitle("Your Library")
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Find in Library")
             .toolbar {
-                if filter == .albums || filter == .songs {
-                    ToolbarItem(placement: .navigationBarTrailing) { SortMenu(selection: $sort) }
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    if filter == .albums || filter == .songs { SortMenu(selection: $sort) }
                 }
-                if filter == .playlists || filter == .albums {
-                    ToolbarItem(placement: .navigationBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    if filter == .playlists || filter == .albums {
                         Button { withAnimation { isGrid.toggle() } } label: {
                             Image(systemName: isGrid ? "list.bullet" : "square.grid.2x2")
                         }
@@ -467,8 +467,8 @@ struct AlbumDetailView: View {
         .navigationTitle(album.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if sync.isDownloadRule(SubsonicSync.ruleKey(albumID: album.id)) {
-                ToolbarItem(placement: .navigationBarTrailing) {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                if sync.isDownloadRule(SubsonicSync.ruleKey(albumID: album.id)) {
                     Menu {
                         Button(role: .destructive) {
                             sync.setDownloadRule(SubsonicSync.ruleKey(albumID: album.id), on: false)

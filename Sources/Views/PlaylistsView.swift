@@ -776,7 +776,7 @@ struct PhotoPicker: UIViewControllerRepresentable {
             guard let provider = results.first?.itemProvider else { return }
             let type = UTType.image.identifier
             guard provider.hasItemConformingToTypeIdentifier(type) else { return }
-            provider.loadDataRepresentation(forTypeIdentifier: type) { data, _ in
+            provider.loadDataRepresentation(forTypeIdentifier: type) { [parent] data, _ in
                 guard let data else { return }
                 DispatchQueue.main.async { parent.onPick(data) }
             }

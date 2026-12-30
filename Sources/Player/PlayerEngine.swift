@@ -1162,10 +1162,10 @@ final class PlayerEngine: ObservableObject {
                     let t = Double(i) / Double(steps)
                     self.playerNode.volume = Float(cos(t * .pi / 2))   // active == outgoing here
                     self.idleNode.volume = Float(sin(t * .pi / 2))     // idle == incoming here
-                    try? await Task.sleep(for: .seconds(0.02))
+                    try? await Task.sleep(nanoseconds: 20_000_000)
                 }
             } else {
-                try? await Task.sleep(for: .seconds(max(0, commitAfter)))
+                try? await Task.sleep(nanoseconds: UInt64(max(0, commitAfter) * 1_000_000_000))
             }
             if Task.isCancelled { return }
             guard gen == self.incomingGen else { return }
@@ -1491,7 +1491,7 @@ final class PlayerEngine: ObservableObject {
         sleepTask = Task { @MainActor [weak self] in
             let total = Double(minutes) * 60
             let fade = 8.0
-            try? await Task.sleep(for: .seconds(max(0, total - fade)))
+            try? await Task.sleep(nanoseconds: UInt64(max(0, total - fade) * 1_000_000_000))
             guard let self, !Task.isCancelled else { return }
             // Ease the volume down over the last few seconds instead of a hard cut.
             // Capture the node once so a track-skip mid-fade doesn't duck the new one.
@@ -1500,7 +1500,7 @@ final class PlayerEngine: ObservableObject {
             for i in 1...steps {
                 if Task.isCancelled { node.volume = 1; return }
                 node.volume = Float(max(0, 1 - Double(i) / Double(steps)))
-                try? await Task.sleep(for: .seconds(fade / Double(steps)))
+                try? await Task.sleep(nanoseconds: UInt64(fade / Double(steps) * 1_000_000_000))
             }
             if Task.isCancelled { node.volume = 1; return }
             self.pause()

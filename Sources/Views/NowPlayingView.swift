@@ -451,8 +451,8 @@ struct QueueView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) { Button("Done") { dismiss() } }
-                if !player.upNext.isEmpty {
-                    ToolbarItem(placement: .navigationBarTrailing) { EditButton() }
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    if !player.upNext.isEmpty { EditButton() }
                 }
             }
         }
