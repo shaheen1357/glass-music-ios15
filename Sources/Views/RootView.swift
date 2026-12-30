@@ -28,7 +28,7 @@ struct RootView: View {
     @State private var selection = 0
 
     var body: some View {
-        content
+        tabs
             .tint(Color.accentColor)
             .fullScreenCover(isPresented: $showNowPlaying) {
                 NowPlayingView(isPresented: $showNowPlaying)
@@ -42,29 +42,30 @@ struct RootView: View {
     // appearing/disappearing (which otherwise rebuilds the TabView).
     private var tabs: some View {
         TabView(selection: $selection) {
-            HomeView()
-                .tabItem { Label("Home", systemImage: "house.fill") }.tag(0)
-            LibraryView()
-                .tabItem { Label("Library", systemImage: "square.stack.fill") }.tag(1)
-            RadioView()
-                .tabItem { Label("Radio", systemImage: "dot.radiowaves.left.and.right") }.tag(3)
-            SearchView()
-                .tabItem { Label("Search", systemImage: "magnifyingglass") }.tag(2)
+            tab(HomeView(),    "Home",    "house.fill",                       0)
+            tab(LibraryView(), "Library", "square.stack.fill",                1)
+            tab(RadioView(),   "Radio",   "dot.radiowaves.left.and.right",    3)
+            tab(SearchView(),  "Search",  "magnifyingglass",                  2)
         }
     }
 
-    @ViewBuilder private var content: some View {
-        let hasTrack = player.currentTrack != nil
-        // The mini player rides above the tab bar; a hairline separates it from
-        // the content, and it sits on a frosted bar like Apple Music's.
-        tabs.safeAreaInset(edge: .bottom, spacing: 0) {
-            if hasTrack {
-                MiniPlayerView(showNowPlaying: $showNowPlaying)
-                    .background(.ultraThinMaterial)
-                    .overlay(alignment: .top) {
-                        Rectangle().fill(Color.primary.opacity(0.08)).frame(height: 0.5)
-                    }
+    // The mini player is inset into EACH tab's own content, so it rides just above
+    // the native tab bar and leaves it tappable — insetting the whole TabView
+    // instead (iOS 26's dock trick) drops the mini player on top of the tab bar on
+    // iOS 15 and swallows it. safeAreaInset also reserves the space, so the tab's
+    // list never hides its last row behind the strip.
+    @ViewBuilder private func tab<V: View>(_ content: V, _ title: String, _ icon: String, _ tag: Int) -> some View {
+        content
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if player.currentTrack != nil {
+                    MiniPlayerView(showNowPlaying: $showNowPlaying)
+                        .background(.ultraThinMaterial)
+                        .overlay(alignment: .top) {
+                            Rectangle().fill(Color.primary.opacity(0.08)).frame(height: 0.5)
+                        }
+                }
             }
-        }
+            .tabItem { Label(title, systemImage: icon) }
+            .tag(tag)
     }
 }

@@ -439,7 +439,7 @@ struct PlaylistDetailView: View {
     // Single Spotify-style control row: secondary actions on the left,
     // shuffle + big play on the right. Icon-only so it fits the 12 mini.
     private var controlRow: some View {
-        HStack(spacing: 22) {
+        HStack(spacing: 14) {
             iconButton("plus", label: "Add Songs") { showAddSongs = true }
             if playlist?.kind == .user {
                 iconButton("pencil", label: "Edit Details") { showEditDetails = true }
@@ -474,8 +474,8 @@ struct PlaylistDetailView: View {
                 stats.recordPlaylistInteraction(playlistID)
                 player.playInOrder(displayedTracks)
             } label: {
-                Image(systemName: "play.fill").font(.title2).foregroundStyle(.white)
-                    .frame(width: 52, height: 52)
+                Image(systemName: "play.fill").font(.title3).foregroundStyle(.white)
+                    .frame(width: 48, height: 48)
                     .background(Color.accentColor.opacity(displayedTracks.isEmpty ? 0.4 : 1.0), in: Circle())
             }
             .disabled(displayedTracks.isEmpty)
