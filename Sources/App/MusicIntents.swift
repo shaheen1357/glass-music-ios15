@@ -4,6 +4,7 @@ import AppIntents
 // UI via AppServices.shared. App Intents need no extension target and no App Group,
 // so they work under a free-account sideloaded build (unlike widgets/CarPlay).
 
+@available(iOS 16.0, *)
 struct PlayPauseIntent: AppIntent {
     static var title: LocalizedStringResource = "Play or Pause"
     static var openAppWhenRun: Bool = false
@@ -13,6 +14,7 @@ struct PlayPauseIntent: AppIntent {
     }
 }
 
+@available(iOS 16.0, *)
 struct NextTrackIntent: AppIntent {
     static var title: LocalizedStringResource = "Next Track"
     static var openAppWhenRun: Bool = false
@@ -22,6 +24,7 @@ struct NextTrackIntent: AppIntent {
     }
 }
 
+@available(iOS 16.0, *)
 struct PreviousTrackIntent: AppIntent {
     static var title: LocalizedStringResource = "Previous Track"
     static var openAppWhenRun: Bool = false
@@ -31,6 +34,7 @@ struct PreviousTrackIntent: AppIntent {
     }
 }
 
+@available(iOS 16.0, *)
 struct ShuffleLikedIntent: AppIntent {
     static var title: LocalizedStringResource = "Shuffle Liked Songs"
     static var openAppWhenRun: Bool = true      // start fresh playback, so open the app
@@ -40,6 +44,7 @@ struct ShuffleLikedIntent: AppIntent {
     }
 }
 
+@available(iOS 16.0, *)
 struct ShuffleAllIntent: AppIntent {
     static var title: LocalizedStringResource = "Shuffle All Songs"
     static var openAppWhenRun: Bool = true
@@ -49,6 +54,7 @@ struct ShuffleAllIntent: AppIntent {
     }
 }
 
+@available(iOS 16.0, *)
 struct MusicAppShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: PlayPauseIntent(),
