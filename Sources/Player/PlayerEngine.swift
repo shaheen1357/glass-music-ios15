@@ -2,35 +2,34 @@ import Foundation
 import AVFoundation
 import MediaPlayer
 import UIKit
-import Observation
+import Combine
 
 enum RepeatMode: String {
     case off, all, one
 }
 
 @MainActor
-@Observable
-final class PlayerEngine {
-    private(set) var queue: [Track] = []
-    private(set) var currentIndex: Int = 0
-    private(set) var isPlaying = false
+final class PlayerEngine: ObservableObject {
+    @Published private(set) var queue: [Track] = []
+    @Published private(set) var currentIndex: Int = 0
+    @Published private(set) var isPlaying = false
     /// Fetching a server song before it can start: the play button shows a spinner.
-    private(set) var isLoading = false
+    @Published private(set) var isLoading = false
     /// Why the last song couldn't start, shown under the controls; nil when fine.
-    private(set) var loadError: String?
-    var currentTime: Double = 0
-    var duration: Double = 0
-    var repeatMode: RepeatMode = .off
-    var isShuffled = false          // normal shuffle: bounded to the current queue
-    var isSmartShuffle = false      // smart shuffle: unbounded radio from the whole library
-    var sleepTimerMinutes: Int? = nil
-    private(set) var sleepEndDate: Date? = nil    // for a live countdown in the UI
-    var sleepAtTrackEnd = false
+    @Published private(set) var loadError: String?
+    @Published var currentTime: Double = 0
+    @Published var duration: Double = 0
+    @Published var repeatMode: RepeatMode = .off
+    @Published var isShuffled = false          // normal shuffle: bounded to the current queue
+    @Published var isSmartShuffle = false      // smart shuffle: unbounded radio from the whole library
+    @Published var sleepTimerMinutes: Int? = nil
+    @Published private(set) var sleepEndDate: Date? = nil    // for a live countdown in the UI
+    @Published var sleepAtTrackEnd = false
 
     // MARK: Track transitions (user-facing)
-    private(set) var gaplessEnabled = true         // remove the silence between tracks
-    private(set) var crossfadeDuration: Double = 0 // seconds (0...12); 0 = off
-    private(set) var autoplayEnabled = true        // keep playing similar songs when the queue ends
+    @Published private(set) var gaplessEnabled = true         // remove the silence between tracks
+    @Published private(set) var crossfadeDuration: Double = 0 // seconds (0...12); 0 = off
+    @Published private(set) var autoplayEnabled = true        // keep playing similar songs when the queue ends
 
     /// Supplies more tracks to continue with when the queue runs out (autoplay /
     /// radio). Given the last track + the ids already queued, returns fresh tracks.
@@ -64,7 +63,7 @@ final class PlayerEngine {
     private var activeNorm: AVAudioUnitEQ { activeIsA ? normA : normB }
     private var idleNorm:   AVAudioUnitEQ { activeIsA ? normB : normA }
 
-    // MARK: EQ (user-facing state; tracked by @Observable so the UI reflects it)
+    // MARK: EQ (user-facing state; @Published so the UI reflects it)
     static let eqBandLabels = ["32 Hz", "64 Hz", "125 Hz", "250 Hz", "500 Hz", "1 kHz", "2 kHz", "4 kHz", "8 kHz", "16 kHz"]
     private static let eqCenters: [Float] = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000]
     struct EQPreset: Identifiable {
@@ -80,11 +79,11 @@ final class PlayerEngine {
         EQPreset(name: "Loudness",     gains: [5, 4, 1, 0, -1, -1, 0, 2, 4, 5]),
         EQPreset(name: "Acoustic",     gains: [4, 3, 2, 0, 1, 1, 3, 3, 2, 1])
     ]
-    private(set) var eqEnabled = false
-    private(set) var eqGains: [Float] = Array(repeating: 0, count: 10)
+    @Published private(set) var eqEnabled = false
+    @Published private(set) var eqGains: [Float] = Array(repeating: 0, count: 10)
 
     // MARK: Volume normalization
-    private(set) var normalizationEnabled = false
+    @Published private(set) var normalizationEnabled = false
 
     // MARK: Playback bookkeeping
     private var audioFile: AVAudioFile?
@@ -125,14 +124,14 @@ final class PlayerEngine {
     /// Fetch a streamed song's whole file into the cache, for the engine next time.
     var fillCache: ((Track) -> Void)?
     /// True while the current song is streaming (no EQ / levelling / crossfade).
-    private(set) var isStreaming = false
+    @Published private(set) var isStreaming = false
     /// A radio station is playing: live, no length, no seeking.
-    private(set) var isLive = false
+    @Published private(set) var isLive = false
     /// The song a station says it's playing right now, when it says.
-    private(set) var liveTitle: String?
+    @Published private(set) var liveTitle: String?
     /// What's actually playing, as a short tag for the player: "FLAC", "MP3 320",
     /// "AAC 128"... nil when unknown.
-    private(set) var nowFormat: String?
+    @Published private(set) var nowFormat: String?
     /// The tag for a streamed server song ("MP3 320"); set by the app.
     var streamFormatFor: ((Track) -> String?)?
     /// True when there's no way to reach the server (no connection, or Offline Mode).
@@ -143,21 +142,21 @@ final class PlayerEngine {
     /// More songs for Smart Shuffle's endless radio: from the whole library, by the
     /// recent seed's genre and taste, excluding what's already queued. nil = no radio.
     var smartRadioMore: ((_ seed: [Track], _ excluding: Set<String>) -> [Track])?
-    @ObservationIgnored private var metadataReader: StreamMetadataReader?
-    @ObservationIgnored private var streamPlayer: AVPlayer?
-    @ObservationIgnored private var streamObservations: [NSKeyValueObservation] = []
-    @ObservationIgnored private var streamTimeObserver: Any?
-    @ObservationIgnored private var streamEndObserver: NSObjectProtocol?
-    @ObservationIgnored private var streamCacheFilled = false
+    private var metadataReader: StreamMetadataReader?
+    private var streamPlayer: AVPlayer?
+    private var streamObservations: [NSKeyValueObservation] = []
+    private var streamTimeObserver: Any?
+    private var streamEndObserver: NSObjectProtocol?
+    private var streamCacheFilled = false
     // Where a streamed song was when an interruption (call / alarm) hit. The progressive
     // feed drops across an interruption, so on resume we restart the stream here instead
     // of from the top.
-    @ObservationIgnored private var streamResumeOffset: Double?
+    private var streamResumeOffset: Double?
     /// A converted stream can't jump to a byte, so a seek restarts it from a time
     /// (Navidrome's timeOffset). The stream's own clock then counts from that point.
-    @ObservationIgnored private var streamBaseURL: URL?
-    @ObservationIgnored private var streamTrack: Track?
-    @ObservationIgnored private var streamOffset: Double = 0
+    private var streamBaseURL: URL?
+    private var streamTrack: Track?
+    private var streamOffset: Double = 0
 
     // MARK: Session persistence (last song + position + shuffle/repeat + queue)
     private struct PersistedState: Codable {

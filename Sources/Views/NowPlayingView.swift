@@ -3,7 +3,7 @@ import MediaPlayer
 
 // MARK: - Mini player (docked above the tab bar)
 struct MiniPlayerView: View {
-    @Environment(PlayerEngine.self) private var player
+    @EnvironmentObject private var player: PlayerEngine
     @Binding var showNowPlaying: Bool
 
     var body: some View {
@@ -81,7 +81,7 @@ struct MiniPlayerView: View {
 // rebuilding five times a second (the same fix ProgressScrubber makes for the
 // full player). Only this 2pt line re-evaluates per tick.
 private struct MiniProgressBar: View {
-    @Environment(PlayerEngine.self) private var player
+    @EnvironmentObject private var player: PlayerEngine
     var body: some View {
         GeometryReader { geo in
             let frac = player.duration > 0 ? min(1, max(0, player.currentTime / player.duration)) : 0
@@ -98,7 +98,7 @@ private struct MiniProgressBar: View {
 // doesn't rebuild four times a second — which was eating the first tap on the
 // sleep-timer menu and re-decoding the backdrop every tick.
 private struct ProgressScrubber: View {
-    @Environment(PlayerEngine.self) private var player
+    @EnvironmentObject private var player: PlayerEngine
     @State private var scrub: Double = 0
     @State private var isScrubbing = false
 
@@ -133,7 +133,7 @@ private struct ProgressScrubber: View {
         .font(.caption)
         .foregroundStyle(.white.opacity(0.65))
         .onAppear { scrub = player.currentTime }
-        .onChange(of: player.currentTime) { _, newValue in
+        .onChange(of: player.currentTime) { newValue in
             if !isScrubbing { scrub = newValue }
         }
     }
@@ -156,7 +156,7 @@ struct FormatTagView: View {
 
 // MARK: - Full Now Playing screen
 struct NowPlayingView: View {
-    @Environment(PlayerEngine.self) private var player
+    @EnvironmentObject private var player: PlayerEngine
     @EnvironmentObject var playlists: PlaylistStore
     @EnvironmentObject var library: LibraryStore
     @Binding var isPresented: Bool
@@ -188,34 +188,26 @@ struct NowPlayingView: View {
         .background(background)
         .preferredColorScheme(.dark)
         .sheet(isPresented: $showQueue) {
-            QueueView()
-                .environment(player)
-                .environmentObject(playlists)
-                .presentationDetents([.medium, .large])
-                .presentationBackground(.ultraThinMaterial)
+            QueueView().appStores()
         }
         .sheet(isPresented: $showAdd) {
             if let t = player.currentTrack {
-                AddToPlaylistView(track: t).environmentObject(playlists).environmentObject(library)
+                AddToPlaylistView(track: t).appStores()
             }
         }
         .sheet(isPresented: $showLyrics) {
             if let t = player.currentTrack {
-                LyricsView(track: t).environment(player)
-                    .presentationDetents([.large])
-                    .presentationBackground(.ultraThinMaterial)
+                LyricsView(track: t).environmentObject(player)
             }
         }
         .sheet(isPresented: $showAlbum) {
             if let t = player.currentTrack, let album = library.album(for: t) {
-                NavigationStack { AlbumDetailView(album: album) }
-                    .environment(player).environmentObject(playlists).environmentObject(library)
+                NavigationView { AlbumDetailView(album: album) }.appStores()
             }
         }
         .sheet(isPresented: $showArtist) {
             if let t = player.currentTrack, let artist = library.artist(for: t) {
-                NavigationStack { ArtistDetailView(artist: artist) }
-                    .environment(player).environmentObject(playlists).environmentObject(library)
+                NavigationView { ArtistDetailView(artist: artist) }.appStores()
             }
         }
     }
@@ -419,11 +411,11 @@ struct VolumeSlider: UIViewRepresentable {
 
 // MARK: - Queue (editable: reorder / remove / clear)
 struct QueueView: View {
-    @Environment(PlayerEngine.self) private var player
+    @EnvironmentObject private var player: PlayerEngine
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        NavigationStack {
+        NavigationView {
             List {
                 if let current = player.currentTrack {
                     Section("Now Playing") {
@@ -455,13 +447,12 @@ struct QueueView: View {
                 }
             }
             .listStyle(.plain)
-            .scrollContentBackground(.hidden)
             .navigationTitle("Playing Next")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) { Button("Done") { dismiss() } }
+                ToolbarItem(placement: .navigationBarLeading) { Button("Done") { dismiss() } }
                 if !player.upNext.isEmpty {
-                    ToolbarItem(placement: .topBarTrailing) { EditButton() }
+                    ToolbarItem(placement: .navigationBarTrailing) { EditButton() }
                 }
             }
         }

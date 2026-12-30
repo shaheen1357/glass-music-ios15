@@ -19,13 +19,13 @@ struct MusicApp: App {
         WindowGroup {
             RootView()
                 .environmentObject(library)
-                .environment(player)
+                .environmentObject(player)
                 .environmentObject(playlists)
                 .environmentObject(stats)
                 .environmentObject(recents)
-                .environment(sync)
-                .environment(subsonic)
-                .environment(radio)
+                .environmentObject(sync)
+                .environmentObject(subsonic)
+                .environmentObject(radio)
                 .tint(Color.accentColor)
                 .task {
                     player.onPlay = { track in stats.recordPlay(track); sync.scrobble(track) }
@@ -62,7 +62,7 @@ struct MusicApp: App {
                     // local playback is instant and the server folds in when ready.
                     Task { await sync.autoSyncIfAllowed() }
                 }
-                .onChange(of: scenePhase) { _, phase in
+                .onChange(of: scenePhase) { phase in
                     // Save when leaving so the position survives a later kill, and push
                     // playlist edits up; sync quietly again when brought to foreground.
                     if phase == .background {
@@ -76,8 +76,10 @@ struct MusicApp: App {
                 }
                 // Coming back online (signal returns, or Offline Mode switched off) sends
                 // edits made offline straight up, without waiting for an app switch.
-                .onChange(of: library.effectiveOffline) { wasOffline, isOffline in
-                    if wasOffline && !isOffline { Task { await sync.autoSyncIfAllowed() } }
+                .onChange(of: library.effectiveOffline) { isOffline in
+                    // onChange fires only on a real toggle, so a new false means it was
+                    // true a moment ago — came back online, so push offline edits up.
+                    if !isOffline { Task { await sync.autoSyncIfAllowed() } }
                 }
                 .onOpenURL { url in
                     // "Open in Music" from AirDrop / the share sheet / Files.

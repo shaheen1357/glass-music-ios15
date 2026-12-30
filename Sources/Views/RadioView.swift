@@ -5,7 +5,7 @@ import SwiftUI
 /// and the search bar finds any station by name. Stations play live through the
 /// streaming player; saving one puts it on the Navidrome server.
 struct RadioView: View {
-    @Environment(RadioStore.self) private var radio
+    @EnvironmentObject private var radio: RadioStore
     @State private var query = ""
     @State private var results: [RadioStation] = []
     @State private var searching = false
@@ -43,7 +43,7 @@ struct RadioView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationView {
             Group {
                 if !trimmed.isEmpty {
                     StationList(stations: results, loading: searching)
@@ -68,7 +68,7 @@ struct RadioView: View {
                 searching = false
             }
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Button { showAdd = true } label: { Image(systemName: "plus") }
                         .accessibilityLabel("Add a Station")
                 }
@@ -181,7 +181,7 @@ struct StationArt: View {
 /// A saved station on the shelf.
 private struct StationTile: View {
     let station: RadioStation
-    @Environment(PlayerEngine.self) private var player
+    @EnvironmentObject private var player: PlayerEngine
 
     var body: some View {
         Button { RadioPlayback.play(station, player: player) } label: {
@@ -204,7 +204,7 @@ private struct StationTile: View {
 /// A station in a list: logo, name, where and what, its format, and a menu.
 struct StationRow: View {
     let station: RadioStation
-    @Environment(PlayerEngine.self) private var player
+    @EnvironmentObject private var player: PlayerEngine
 
     private var isCurrent: Bool { player.currentTrack?.id == RadioStation.trackPrefix + station.id }
 
@@ -242,8 +242,8 @@ struct StationRow: View {
 /// Save / remove / rename / website — the same everywhere a station appears.
 struct StationActions: View {
     let station: RadioStation
-    @Environment(RadioStore.self) private var radio
-    @Environment(PlayerEngine.self) private var player
+    @EnvironmentObject private var radio: RadioStore
+    @EnvironmentObject private var player: PlayerEngine
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -303,9 +303,9 @@ struct StationsScreen: View {
                     onLoadMore: more ? { Task { await page() } } : nil)
             .overlay {
                 if failed && stations.isEmpty {
-                    ContentUnavailableView("Can't Reach the Station Directory",
-                                           systemImage: "antenna.radiowaves.left.and.right.slash",
-                                           description: Text("Check your connection and pull to try again."))
+                    UnavailableView(title: "Can't Reach the Station Directory",
+                                    systemImage: "antenna.radiowaves.left.and.right.slash",
+                                    message: "Check your connection and pull to try again.")
                 }
             }
             .navigationTitle(title)
@@ -362,15 +362,12 @@ private struct PlacesView: View {
             } else if countries.isEmpty {
                 // Loaded but nothing came back — a real empty state with a way out, not a
                 // spinner that spins forever.
-                ContentUnavailableView {
-                    Label("Couldn't load countries", systemImage: "wifi.exclamationmark")
-                } description: {
-                    Text("Check your connection and try again.")
-                } actions: {
-                    Button("Try Again") { Task { await load() } }
-                }
+                UnavailableView(title: "Couldn't load countries",
+                                systemImage: "wifi.exclamationmark",
+                                message: "Check your connection and try again.",
+                                actionTitle: "Try Again") { Task { await load() } }
             } else if shown.isEmpty {
-                ContentUnavailableView.search(text: filter)
+                UnavailableView.search(text: filter)
             }
         }
         .searchable(text: $filter, prompt: "Countries")
@@ -452,7 +449,7 @@ private struct GenresView: View {
 
 // MARK: - Add by address
 private struct AddStationView: View {
-    @Environment(RadioStore.self) private var radio
+    @EnvironmentObject private var radio: RadioStore
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var address = ""
@@ -466,7 +463,7 @@ private struct AddStationView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationView {
             Form {
                 Section {
                     TextField("Name", text: $name)

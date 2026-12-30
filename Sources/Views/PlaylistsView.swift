@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import PhotosUI
 import UniformTypeIdentifiers
 
@@ -152,13 +153,13 @@ struct PlaylistsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $query, prompt: "Find in Playlists")
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .navigationBarTrailing) {
                 Menu {
                     Button { showNew = true } label: { Label("New Playlist", systemImage: "plus") }
                     Button { showImporter = true } label: { Label("Import Playlist (M3U)", systemImage: "square.and.arrow.down") }
                 } label: { Image(systemName: "plus") }
             }
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .navigationBarTrailing) {
                 Menu {
                     Picker("Sort", selection: $sort) {
                         ForEach(PlaylistListSort.allCases) { Text($0.rawValue).tag($0) }
@@ -211,8 +212,8 @@ struct PlaylistDetailView: View {
     @EnvironmentObject var playlists: PlaylistStore
     @EnvironmentObject var library: LibraryStore
     @EnvironmentObject var stats: PlayStatsStore
-    @Environment(PlayerEngine.self) private var player
-    @Environment(SubsonicSync.self) private var sync: SubsonicSync?
+    @EnvironmentObject private var player: PlayerEngine
+    @EnvironmentObject private var sync: SubsonicSync
     @State private var showAddSongs = false
     @State private var showEditDetails = false
     @State private var sortMode: PlaylistSort = .custom
@@ -335,12 +336,12 @@ struct PlaylistDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $query, prompt: "Find in Playlist")
         // A downloaded playlist follows its edits: added songs download, removed go.
-        .onChange(of: playlist?.trackIDs ?? []) { _, _ in sync?.reconcileDownloads() }
+        .onChange(of: playlist?.trackIDs ?? []) { _ in sync.reconcileDownloads() }
         // Pull down to re-pull this playlist from the server: its metadata, order, song
         // count and any blank covers — the fix for a playlist that came down wrong.
-        .refreshable { await sync?.refreshPlaylist(playlistID) }
+        .refreshable { await sync.refreshPlaylist(playlistID) }
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .navigationBarTrailing) {
                 Menu {
                     if playlist?.kind == .user {
                         Button { showEditDetails = true } label: { Label("Edit Details", systemImage: "pencil") }
@@ -362,7 +363,7 @@ struct PlaylistDetailView: View {
                             withAnimation { editMode = editMode == .active ? .inactive : .active }
                         } label: { Label("Reorder", systemImage: "arrow.up.arrow.down") }
                     }
-                    if let sync, sync.isDownloadRule(SubsonicSync.ruleKey(playlistID: playlistID)) {
+                    if sync.isDownloadRule(SubsonicSync.ruleKey(playlistID: playlistID)) {
                         Divider()
                         Button(role: .destructive) {
                             sync.setDownloadRule(SubsonicSync.ruleKey(playlistID: playlistID), on: false)
@@ -373,7 +374,7 @@ struct PlaylistDetailView: View {
                         Button(role: .destructive) {
                             if let p = playlist {
                                 playlists.delete(p)
-                                sync?.reconcileDownloads()      // its downloads go with it
+                                sync.reconcileDownloads()      // its downloads go with it
                                 dismiss()
                             }
                         } label: { Label("Delete Playlist", systemImage: "trash") }
@@ -382,10 +383,7 @@ struct PlaylistDetailView: View {
             }
         }
         .sheet(isPresented: $showAddSongs) {
-            AddSongsView(playlistID: playlistID)
-                .environmentObject(playlists)
-                .environmentObject(library)
-                .environment(player)
+            AddSongsView(playlistID: playlistID).appStores()
         }
         .sheet(isPresented: $showEditDetails) {
             EditPlaylistDetailsView(playlistID: playlistID).environmentObject(playlists)
@@ -517,7 +515,7 @@ struct AddSongsView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationView {
             List(results) { track in
                 let inList = existing.contains(track.id) || justAdded.contains(track.id)
                 Button {
@@ -544,7 +542,7 @@ struct AddSongsView: View {
             .searchable(text: $query, prompt: "Find in library")
             .navigationTitle("Add Songs")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .navigationBarTrailing) { Button("Done") { dismiss() } } }
         }
     }
 }
@@ -570,7 +568,7 @@ struct AddToPlaylistView: View {
     private func isIn(_ p: Playlist) -> Bool { p.trackIDs.contains(track.id) }
 
     var body: some View {
-        NavigationStack {
+        NavigationView {
             ScrollView {
                 LazyVStack(spacing: 2) {
                     Button { showNew = true } label: {
@@ -603,10 +601,10 @@ struct AddToPlaylistView: View {
             .navigationTitle("Add to Playlist")
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Find a playlist")
-            .sensoryFeedback(.increase, trigger: addPulse)
+            .onChange(of: addPulse) { _ in UIImpactFeedbackGenerator(style: .light).impactOccurred() }
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() }.fontWeight(.semibold) }
+                ToolbarItem(placement: .navigationBarLeading) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .navigationBarTrailing) { Button("Done") { dismiss() }.font(.body.weight(.semibold)) }
             }
             .sheet(isPresented: $showNew) {
                 NewPlaylistSheet { name in
@@ -633,7 +631,7 @@ struct AddToPlaylistView: View {
             Image(systemName: inside ? "checkmark.circle.fill" : "plus.circle")
                 .font(.title2)
                 .foregroundStyle(inside ? Color.accentColor : .secondary)
-                .animation(.snappy(duration: 0.2), value: inside)
+                .animation(.easeInOut(duration: 0.2), value: inside)
         }
         .padding(.horizontal).padding(.vertical, 6)
         .contentShape(Rectangle())
@@ -656,19 +654,18 @@ struct NewPlaylistSheet: View {
     @State private var name = ""
 
     var body: some View {
-        NavigationStack {
+        NavigationView {
             Form { TextField("Playlist Name", text: $name).textInputAutocapitalization(.words) }
                 .navigationTitle("New Playlist")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .topBarLeading) { Button("Cancel") { dismiss() } }
-                    ToolbarItem(placement: .topBarTrailing) {
+                    ToolbarItem(placement: .navigationBarLeading) { Button("Cancel") { dismiss() } }
+                    ToolbarItem(placement: .navigationBarTrailing) {
                         Button("Create") { onCreate(name); dismiss() }
                             .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
                 }
         }
-        .presentationDetents([.height(200)])
     }
 }
 
@@ -680,19 +677,19 @@ struct EditPlaylistDetailsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var details = ""
-    @State private var pickerItem: PhotosPickerItem?
+    @State private var showPhotoPicker = false
     @State private var coverData: Data?
     @State private var loaded = false
 
     private var playlist: Playlist? { playlists.playlists.first { $0.id == playlistID } }
 
     var body: some View {
-        NavigationStack {
+        NavigationView {
             Form {
                 Section {
                     HStack {
                         Spacer()
-                        PhotosPicker(selection: $pickerItem, matching: .images) {
+                        Button { showPhotoPicker = true } label: {
                             Group {
                                 if let coverData, let ui = UIImage(data: coverData) {
                                     Image(uiImage: ui).resizable().aspectRatio(contentMode: .fill)
@@ -710,6 +707,7 @@ struct EditPlaylistDetailsView: View {
                             .frame(width: 160, height: 160)
                             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                         }
+                        .buttonStyle(.plain)
                         Spacer()
                     }
                     if coverData != nil {
@@ -721,32 +719,66 @@ struct EditPlaylistDetailsView: View {
 
                 Section {
                     TextField("Playlist Name", text: $name)
-                    TextField("Description", text: $details, axis: .vertical).lineLimit(1...4)
+                    TextField("Description", text: $details)
                 }
             }
             .navigationTitle("Edit Playlist")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarLeading) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Button("Done") {
                         playlists.updateDetails(id: playlistID, name: name, details: details)
                         playlists.setCover(coverData, forID: playlistID)
                         dismiss()
                     }
-                    .fontWeight(.semibold)
+                    .font(.body.weight(.semibold))
                 }
             }
             .onAppear {
                 guard !loaded, let p = playlist else { return }
                 name = p.name; details = p.details; coverData = p.coverImageData; loaded = true
             }
-            .onChange(of: pickerItem) { _, item in
-                guard let item else { return }
-                Task { @MainActor in
-                    guard let data = try? await item.loadTransferable(type: Data.self) else { return }
+            .sheet(isPresented: $showPhotoPicker) {
+                PhotoPicker { data in
                     coverData = LibraryStore.thumbnail(from: data, maxDimension: 800) ?? data
                 }
+            }
+        }
+    }
+}
+
+/// iOS 15 image picker: PHPickerViewController (iOS 14) wrapped for SwiftUI, handing
+/// back the chosen image as its original file data. Stands in for PhotosPicker (iOS 16).
+struct PhotoPicker: UIViewControllerRepresentable {
+    var onPick: (Data) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    func makeUIViewController(context: Context) -> PHPickerViewController {
+        var config = PHPickerConfiguration()
+        config.filter = .images
+        config.selectionLimit = 1
+        let picker = PHPickerViewController(configuration: config)
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ picker: PHPickerViewController, context: Context) {}
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    final class Coordinator: NSObject, PHPickerViewControllerDelegate {
+        let parent: PhotoPicker
+        init(_ parent: PhotoPicker) { self.parent = parent }
+
+        func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+            parent.dismiss()                       // closes the sheet on pick or cancel
+            guard let provider = results.first?.itemProvider else { return }
+            let type = UTType.image.identifier
+            guard provider.hasItemConformingToTypeIdentifier(type) else { return }
+            provider.loadDataRepresentation(forTypeIdentifier: type) { data, _ in
+                guard let data else { return }
+                DispatchQueue.main.async { parent.onPick(data) }
             }
         }
     }

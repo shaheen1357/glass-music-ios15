@@ -4,7 +4,7 @@ import SwiftUI
 /// + auto-scroll when timed lyrics exist, plain scroll otherwise.
 struct LyricsView: View {
     let track: Track
-    @Environment(PlayerEngine.self) private var player
+    @EnvironmentObject private var player: PlayerEngine
     @Environment(\.dismiss) private var dismiss
 
     @State private var synced: [LyricLine] = []
@@ -97,7 +97,7 @@ struct LyricsView: View {
 /// must re-render each tick (it restyles the active line) — that part is the point.
 private struct KaraokeScroll: View {
     let lines: [LyricLine]
-    @Environment(PlayerEngine.self) private var player
+    @EnvironmentObject private var player: PlayerEngine
     @State private var userScrolling = false
     @State private var resumeTask: Task<Void, Never>?
 
@@ -134,7 +134,7 @@ private struct KaraokeScroll: View {
                 .padding(.vertical, 44)
             }
             .mask(edgeFade)
-            .onChange(of: activeIndex) { _, newValue in
+            .onChange(of: activeIndex) { newValue in
                 guard let newValue, !userScrolling else { return }
                 withAnimation(.spring(response: 0.5, dampingFraction: 0.85)) {
                     proxy.scrollTo(newValue, anchor: UnitPoint(x: 0.5, y: 0.38))

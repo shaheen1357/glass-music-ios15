@@ -1,13 +1,12 @@
 import Foundation
-import Observation
+import Combine
 import Security
 
 /// Holds the configured Subsonic server and its live client, and owns the
 /// connect / sign-out flow. The password lives in the Keychain, never in
 /// UserDefaults; only the URL and username are plain preferences.
 @MainActor
-@Observable
-final class SubsonicStore {
+final class SubsonicStore: ObservableObject {
     enum ConnectionState: Equatable {
         case idle
         case connecting
@@ -15,11 +14,11 @@ final class SubsonicStore {
         case failed(String)
     }
 
-    private(set) var isConfigured = false
-    private(set) var state: ConnectionState = .idle
-    private(set) var serverURLString = ""
-    private(set) var username = ""
-    private(set) var client: SubsonicClient?
+    @Published private(set) var isConfigured = false
+    @Published private(set) var state: ConnectionState = .idle
+    @Published private(set) var serverURLString = ""
+    @Published private(set) var username = ""
+    @Published private(set) var client: SubsonicClient?
 
     private let urlKey = "subsonic.baseURL"
     private let userKey = "subsonic.username"

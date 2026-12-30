@@ -318,29 +318,25 @@ final class LibraryStore: ObservableObject {
             dateAdded = values.creationDate ?? values.contentModificationDate ?? .distantPast
         }
 
-        if let cmDuration = try? await asset.load(.duration) {
-            let secs = CMTimeGetSeconds(cmDuration)
-            if secs.isFinite && secs > 0 { duration = secs }
-        }
+        let secs = CMTimeGetSeconds(asset.duration)
+        if secs.isFinite && secs > 0 { duration = secs }
 
         // AVFoundation reads MP3/MP4/etc tags — but not FLAC Vorbis comments.
-        if let metadata = try? await asset.load(.commonMetadata) {
-            for item in metadata {
-                guard let key = item.commonKey else { continue }
-                switch key {
-                case .commonKeyTitle:
-                    if let value = try? await item.load(.stringValue), !value.isEmpty { title = value }
-                case .commonKeyArtist, .commonKeyAuthor, .commonKeyCreator:
-                    if let value = try? await item.load(.stringValue), !value.isEmpty { artist = value }
-                case .commonKeyAlbumName:
-                    if let value = try? await item.load(.stringValue), !value.isEmpty { album = value }
-                case .commonKeyArtwork:
-                    if let data = try? await item.load(.dataValue) {
-                        artworkData = Self.thumbnail(from: data)
-                    }
-                default:
-                    break
+        for item in asset.commonMetadata {
+            guard let key = item.commonKey else { continue }
+            switch key {
+            case .commonKeyTitle:
+                if let value = item.stringValue, !value.isEmpty { title = value }
+            case .commonKeyArtist, .commonKeyAuthor, .commonKeyCreator:
+                if let value = item.stringValue, !value.isEmpty { artist = value }
+            case .commonKeyAlbumName:
+                if let value = item.stringValue, !value.isEmpty { album = value }
+            case .commonKeyArtwork:
+                if let data = item.dataValue {
+                    artworkData = Self.thumbnail(from: data)
                 }
+            default:
+                break
             }
         }
 

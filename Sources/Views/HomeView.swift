@@ -3,11 +3,11 @@ import SwiftUI
 // Spotify-style content-first Home, Apple-Music aesthetic. No ads — your library.
 struct HomeView: View {
     @EnvironmentObject var library: LibraryStore
-    @Environment(PlayerEngine.self) private var player
+    @EnvironmentObject private var player: PlayerEngine
     @EnvironmentObject var playlists: PlaylistStore
     @EnvironmentObject var stats: PlayStatsStore
-    @Environment(SubsonicSync.self) private var sync
-    @Environment(SubsonicStore.self) private var subsonic
+    @EnvironmentObject private var sync: SubsonicSync
+    @EnvironmentObject private var subsonic: SubsonicStore
     @State private var showSettings = false
     @State private var mixes: [Mix] = []
 
@@ -32,7 +32,7 @@ struct HomeView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationView {
             ScrollView {
                 if library.tracks.isEmpty {
                     if let p = sync.progressText {
@@ -62,18 +62,12 @@ struct HomeView: View {
             }
             .navigationTitle("Home")
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .navigationBarLeading) {
                     Button { showSettings = true } label: { Image(systemName: "gearshape") }
                 }
             }
             .sheet(isPresented: $showSettings) {
-                SettingsView()
-                    .environment(player)
-                    .environmentObject(library)
-                    .environmentObject(playlists)
-                    .environmentObject(stats)
-                    .environment(sync)
-                    .environment(subsonic)
+                SettingsView().appStores()
             }
             .task(id: library.tracks.count) {
                 mixes = MixBuilder.mixes(tracks: library.tracks, stats: stats,

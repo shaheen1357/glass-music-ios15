@@ -4,12 +4,12 @@ import UniformTypeIdentifiers
 private struct ExportItem: Identifiable { let id = UUID(); let url: URL }
 
 struct SettingsView: View {
-    @Environment(PlayerEngine.self) private var player
+    @EnvironmentObject private var player: PlayerEngine
     @EnvironmentObject var library: LibraryStore
     @EnvironmentObject var playlists: PlaylistStore
     @EnvironmentObject var stats: PlayStatsStore
-    @Environment(SubsonicSync.self) private var sync
-    @Environment(SubsonicStore.self) private var subsonic
+    @EnvironmentObject private var sync: SubsonicSync
+    @EnvironmentObject private var subsonic: SubsonicStore
     @Environment(\.dismiss) private var dismiss
     @State private var showImport = false
     @State private var confirmRemoveDownloads = false
@@ -19,7 +19,7 @@ struct SettingsView: View {
     @State private var restoreMessage: String?
 
     var body: some View {
-        NavigationStack {
+        NavigationView {
             List {
                 Section {
                     SleepTimerMenu {
@@ -246,14 +246,14 @@ struct SettingsView: View {
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .navigationBarTrailing) { Button("Done") { dismiss() } } }
             .fileImporter(isPresented: $showImport,
                           allowedContentTypes: [.audio, .mp3, .mpeg4Audio, .wav, .aiff],
                           allowsMultipleSelection: true) { result in
                 if case .success(let urls) = result { library.importFiles(urls) }
             }
             .sheet(item: $exportItem) { ActivityView(items: [$0.url]) }
-            .sheet(isPresented: $showServer) { ServerConnectSheet().environment(subsonic) }
+            .sheet(isPresented: $showServer) { ServerConnectSheet().environmentObject(subsonic) }
             .fileImporter(isPresented: $showRestore, allowedContentTypes: [.json],
                           allowsMultipleSelection: false) { result in
                 if case .success(let urls) = result, let url = urls.first {
@@ -285,7 +285,7 @@ struct SettingsView: View {
 
 // MARK: - Connect to a Subsonic / Navidrome server
 struct ServerConnectSheet: View {
-    @Environment(SubsonicStore.self) private var subsonic
+    @EnvironmentObject private var subsonic: SubsonicStore
     @Environment(\.dismiss) private var dismiss
     @State private var url = ""
     @State private var user = ""
@@ -293,7 +293,7 @@ struct ServerConnectSheet: View {
     @State private var connecting = false
 
     var body: some View {
-        NavigationStack {
+        NavigationView {
             Form {
                 Section {
                     TextField("Server address", text: $url)
@@ -313,8 +313,8 @@ struct ServerConnectSheet: View {
             .navigationTitle("Connect to Server")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarLeading) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Button(connecting ? "Connecting…" : "Connect") {
                         connecting = true
                         Task {
@@ -327,6 +327,5 @@ struct ServerConnectSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium])
     }
 }

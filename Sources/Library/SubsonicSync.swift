@@ -1,13 +1,12 @@
 import Foundation
-import Observation
+import Combine
 
 /// Coordinates the Subsonic server with the local library: pulls the catalog and
 /// playlists down (so a reinstall restores everything), pushes local playlist
 /// edits back up, manages the offline download/cache, and resolves a track to a
-/// playable local file for the engine. One @Observable owned by AppServices.
+/// playable local file for the engine. One ObservableObject owned by AppServices.
 @MainActor
-@Observable
-final class SubsonicSync {
+final class SubsonicSync: ObservableObject {
     enum State: Equatable { case idle, syncing, done, failed(String) }
     enum Availability { case local, downloaded, downloading, waiting, failed, cached, streams }
 
@@ -16,24 +15,24 @@ final class SubsonicSync {
     private unowned let playlists: PlaylistStore
     private unowned let stats: PlayStatsStore
 
-    private(set) var state: State = .idle
-    private(set) var lastSynced: Date?
-    private(set) var progressText: String?        // live "Syncing… N songs" for the UI
+    @Published private(set) var state: State = .idle
+    @Published private(set) var lastSynced: Date?
+    @Published private(set) var progressText: String?        // live "Syncing… N songs" for the UI
 
     /// Every server id that should be on the phone: manualIDs plus the songs of every
     /// downloaded playlist or album. Recomputed by reconcileDownloads().
-    private(set) var pinnedIDs: Set<String> = []
+    @Published private(set) var pinnedIDs: Set<String> = []
     /// Songs downloaded one by one from their ••• menu.
-    private(set) var manualIDs: Set<String> = []
+    @Published private(set) var manualIDs: Set<String> = []
     /// Downloaded playlists and albums ("playlist:<id>", "album:<id>").
-    private(set) var downloadRules: Set<String> = []
+    @Published private(set) var downloadRules: Set<String> = []
     /// Queued in the background session (running, or waiting for Wi-Fi).
-    private(set) var queuedIDs: Set<String> = []
+    @Published private(set) var queuedIDs: Set<String> = []
     /// Downloads that failed; shown with a retry, never retried silently.
-    private(set) var failedIDs: Set<String> = []
+    @Published private(set) var failedIDs: Set<String> = []
     /// Songs you chose to fetch over mobile data despite the Wi-Fi-only default.
     private var cellularAllowedIDs: Set<String> = []
-    private(set) var downloadOnMobileData = UserDefaults.standard.bool(forKey: "downloads.onMobileData")
+    @Published private(set) var downloadOnMobileData = UserDefaults.standard.bool(forKey: "downloads.onMobileData")
 
     /// Original (the FLAC as stored), or converted on the server to MP3.
     enum Quality: String, CaseIterable, Identifiable {
@@ -57,9 +56,9 @@ final class SubsonicSync {
     /// Streaming defaults to 320: Apple's streaming player won't play FLAC over the
     /// network (it opened and abandoned the connection, spinning forever), and a 320
     /// stream is a quarter the size. Original streaming = wait for the whole file.
-    private(set) var streamQuality = Quality(rawValue: UserDefaults.standard.string(forKey: "quality.stream") ?? "") ?? .kbps320
+    @Published private(set) var streamQuality = Quality(rawValue: UserDefaults.standard.string(forKey: "quality.stream") ?? "") ?? .kbps320
     /// Applies to downloads started from now on; existing ones stay as they are.
-    private(set) var downloadQuality = Quality(rawValue: UserDefaults.standard.string(forKey: "quality.download") ?? "") ?? .original
+    @Published private(set) var downloadQuality = Quality(rawValue: UserDefaults.standard.string(forKey: "quality.download") ?? "") ?? .original
 
     func setStreamQuality(_ q: Quality) {
         streamQuality = q
@@ -70,24 +69,24 @@ final class SubsonicSync {
         UserDefaults.standard.set(q.rawValue, forKey: "quality.download")
     }
     /// Server ids being fetched right now (download button or playback).
-    private(set) var fetchingIDs: Set<String> = []
+    @Published private(set) var fetchingIDs: Set<String> = []
     /// How far each of those fetches has got, 0...1, for the download rings.
-    private(set) var fetchProgress: [String: Double] = [:]
+    @Published private(set) var fetchProgress: [String: Double] = [:]
     /// Bumped whenever a file lands in or leaves the stream cache. The cache is files
     /// on disk, which SwiftUI can't observe; reading this in availability() makes a
     /// row's badge redraw the moment its download finishes.
-    private(set) var cacheVersion = 0
+    @Published private(set) var cacheVersion = 0
     /// One fetch per song: a second request for the same id (playback starting while
     /// the Download button fetches it, or the next-track prefetch) awaits the first
     /// instead of downloading over the file the player may already have open.
-    @ObservationIgnored private var inflight: [String: Task<URL?, Never>] = [:]
+    private var inflight: [String: Task<URL?, Never>] = [:]
     /// Songs being fetched to play right now; while above zero the download queue waits.
-    @ObservationIgnored private var playbackFetches = 0
+    private var playbackFetches = 0
     private let pinnedKey = "subsonic.pinned"
 
     // Cellular / data controls.
-    var useMobileData = UserDefaults.standard.bool(forKey: "subsonic.useMobileData")
-    private(set) var dataUsedBytes = UserDefaults.standard.integer(forKey: "subsonic.dataUsed")
+    @Published var useMobileData = UserDefaults.standard.bool(forKey: "subsonic.useMobileData")
+    @Published private(set) var dataUsedBytes = UserDefaults.standard.integer(forKey: "subsonic.dataUsed")
     private let cacheCapBytes = 2 * 1024 * 1024 * 1024   // 2 GB auto-cache ceiling (pinned exempt)
 
     /// The phone is the source of truth. The server only writes back into the library
@@ -433,7 +432,7 @@ final class SubsonicSync {
 
     // MARK: - Manual refresh (per-playlist pull-to-refresh; the Settings artwork button)
     /// Drives the Settings artwork button so it reads as working, not dead.
-    private(set) var isRefreshingArtwork = false
+    @Published private(set) var isRefreshingArtwork = false
 
     /// Pull-to-refresh on one playlist. Re-pulls its songs straight from the server
     /// (getPlaylist — not the whole-catalog search that can miss a song), folds them into
@@ -546,7 +545,7 @@ final class SubsonicSync {
     /// Playlists held back from the last push because some songs failed to match —
     /// shown in Settings so a mismatch is visible instead of silently shrinking the
     /// server's copy (setPlaylist replaces the whole list).
-    private(set) var pushWarning: String?
+    @Published private(set) var pushWarning: String?
 
     /// Guards against two pushes running at once (background + foreground can each
     /// trigger one). Without it, both see a playlist with no server id yet and both
@@ -635,9 +634,9 @@ final class SubsonicSync {
     // cacheVersion changes. Lets availability() answer the id-keyed fallback from a set
     // instead of scanning both folders for every row on every scroll. ObservationIgnored
     // so filling them inside the observed availability() read doesn't churn the UI.
-    @ObservationIgnored private var dlStems: Set<String> = []
-    @ObservationIgnored private var cacheStems: Set<String> = []
-    @ObservationIgnored private var stemsVersion = -1
+    private var dlStems: Set<String> = []
+    private var cacheStems: Set<String> = []
+    private var stemsVersion = -1
     private func refreshStemsIfNeeded() {
         guard stemsVersion != cacheVersion else { return }
         dlStems = SubsonicCache.stems(in: SubsonicCache.downloadsDir)

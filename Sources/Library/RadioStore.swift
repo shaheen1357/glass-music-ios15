@@ -1,5 +1,5 @@
 import Foundation
-import Observation
+import Combine
 
 /// Your saved radio stations. Navidrome holds the list, so the web player and any
 /// other Subsonic app see the same stations; saving or removing one here changes it
@@ -7,12 +7,11 @@ import Observation
 /// knew (logo, place, genre, format) is kept on the phone, keyed by stream address.
 /// The list is cached so Radio opens instantly and shows your stations offline.
 @MainActor
-@Observable
-final class RadioStore {
-    private(set) var saved: [RadioStation] = []
-    private(set) var lastError: String?
+final class RadioStore: ObservableObject {
+    @Published private(set) var saved: [RadioStation] = []
+    @Published private(set) var lastError: String?
     private let store: SubsonicStore
-    @ObservationIgnored private var details: [String: RadioStation] = [:]   // stream URL -> directory info
+    private var details: [String: RadioStation] = [:]   // stream URL -> directory info
 
     init(store: SubsonicStore) {
         self.store = store

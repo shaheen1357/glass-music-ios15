@@ -2,9 +2,9 @@ import SwiftUI
 
 struct SearchView: View {
     @EnvironmentObject var library: LibraryStore
-    @Environment(PlayerEngine.self) private var player
+    @EnvironmentObject private var player: PlayerEngine
     @EnvironmentObject var recents: RecentSearchStore
-    @Environment(RadioStore.self) private var radio
+    @EnvironmentObject private var radio: RadioStore
     @State private var query = ""
 
     private var trimmed: String { query.trimmingCharacters(in: .whitespaces) }
@@ -53,11 +53,11 @@ struct SearchView: View {
     ]
 
     var body: some View {
-        NavigationStack {
+        NavigationView {
             Group {
                 if !trimmed.isEmpty {
                     if results.isEmpty && stationResults.isEmpty {
-                        ContentUnavailableView.search(text: query)
+                        UnavailableView.search(text: query)
                     } else {
                         resultsList
                     }

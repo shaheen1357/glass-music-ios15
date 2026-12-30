@@ -132,7 +132,7 @@ struct ActivityView: UIViewControllerRepresentable {
 // MARK: - Sleep timer (shared by Settings + full player)
 /// Live countdown while a timed sleep is running; otherwise the mode text.
 struct SleepStatusText: View {
-    @Environment(PlayerEngine.self) private var player
+    @EnvironmentObject private var player: PlayerEngine
     var body: some View {
         let now = Date()
         if let end = player.sleepEndDate, end > now {
@@ -148,7 +148,7 @@ struct SleepStatusText: View {
 /// The sleep-timer menu with a checkmark on the active choice, so you can always
 /// see what's set. Caller supplies its own label to match its surroundings.
 struct SleepTimerMenu<MenuLabel: View>: View {   // not `Label` — that shadows SwiftUI.Label
-    @Environment(PlayerEngine.self) private var player
+    @EnvironmentObject private var player: PlayerEngine
     @ViewBuilder var label: () -> MenuLabel
 
     var body: some View {
@@ -177,14 +177,14 @@ struct TrackActions: View {
     let track: Track
     var onPlay: (() -> Void)? = nil
     var onAddToPlaylist: () -> Void
-    @Environment(PlayerEngine.self) private var player
+    @EnvironmentObject private var player: PlayerEngine
     @EnvironmentObject var playlists: PlaylistStore
-    @Environment(SubsonicSync.self) private var sync: SubsonicSync?
+    @EnvironmentObject private var sync: SubsonicSync
 
     var body: some View {
         // Where this song plays from and at what quality ("Downloaded · FLAC",
         // "Streams as MP3 320"), as a quiet line at the top of its menu.
-        if let sync, let quality = sync.qualityDescription(track) {
+        if let quality = sync.qualityDescription(track) {
             Text(quality)
             Divider()
         }
@@ -202,12 +202,12 @@ struct TrackActions: View {
         }
         Button {
             playlists.toggleLike(track)
-            sync?.setLiked(track, liked: playlists.isLiked(track))
+            sync.setLiked(track, liked: playlists.isLiked(track))
         } label: {
             Label(playlists.isLiked(track) ? "Remove from Liked Songs" : "Love",
                   systemImage: playlists.isLiked(track) ? "heart.slash" : "heart")
         }
-        if let sync, SubsonicID.isRemote(track) {
+        if SubsonicID.isRemote(track) {
             if sync.isManuallyDownloaded(track) {
                 Button { sync.removeDownload(track) } label: {
                     Label("Remove Download", systemImage: "arrow.down.circle.fill")
@@ -252,17 +252,17 @@ struct TrackRow: View {
     let track: Track
     var showArtwork: Bool = true
     var onPlay: (() -> Void)? = nil
-    @Environment(PlayerEngine.self) private var player
+    @EnvironmentObject private var player: PlayerEngine
     @EnvironmentObject var playlists: PlaylistStore
     @EnvironmentObject var library: LibraryStore
-    @Environment(SubsonicSync.self) private var sync: SubsonicSync?
+    @EnvironmentObject private var sync: SubsonicSync
     @State private var showAdd = false
 
     private var isCurrent: Bool { player.currentTrack?.id == track.id }
     private var isPending: Bool { track.isPending }
     /// Offline and only on the server: listed with its details, greyed, and a tap
     /// explains instead of failing silently.
-    private var isUnavailable: Bool { !isPending && sync?.canPlayNow(track) == false }
+    private var isUnavailable: Bool { !isPending && sync.canPlayNow(track) == false }
     @State private var showOffline = false
 
     var body: some View {
@@ -293,7 +293,6 @@ struct TrackRow: View {
                         Image(systemName: player.isPlaying ? "waveform" : "pause.fill")
                             .font(.footnote)
                             .foregroundStyle(Color.accentColor)
-                            .symbolEffect(.variableColor.iterative, isActive: player.isPlaying)
                     }
                 }
                 .contentShape(Rectangle())
@@ -312,7 +311,7 @@ struct TrackRow: View {
             .buttonStyle(.plain)
         }
         .sheet(isPresented: $showAdd) {
-            AddToPlaylistView(track: track).environmentObject(playlists).environmentObject(library)
+            AddToPlaylistView(track: track).appStores()
         }
         .alert("You're Offline", isPresented: $showOffline) {
             Button("OK", role: .cancel) {}
@@ -337,13 +336,13 @@ struct TrackRow: View {
 /// comes off by removing that playlist's or album's download.
 struct OfflineBadge: View {
     let track: Track
-    @Environment(SubsonicSync.self) private var sync: SubsonicSync?
+    @EnvironmentObject private var sync: SubsonicSync
     @State private var ask: Ask?
 
     private enum Ask: Identifiable { case held, waiting; var id: Self { self } }
 
     var body: some View {
-        if let sync, SubsonicID.isRemote(track) {
+        if SubsonicID.isRemote(track) {
             let state = sync.availability(track)
             if state != .cached && state != .local {
                 Button { tap(state, sync) } label: { glyph(state, sync) }
@@ -412,13 +411,13 @@ struct OfflineBadge: View {
 struct CollectionDownloadButton: View {
     let ruleKey: String
     let tracks: [Track]
-    @Environment(SubsonicSync.self) private var sync: SubsonicSync?
+    @EnvironmentObject private var sync: SubsonicSync
     @State private var ask: Ask?
 
     private enum Ask: Identifiable { case cellular, stop, remove; var id: Self { self } }
 
     var body: some View {
-        if let sync {
+        Group {
             let status = sync.status(of: tracks)
             let on = sync.isDownloadRule(ruleKey)
             if status.total > 0 && (on || !status.complete) {
@@ -559,5 +558,48 @@ struct RecentlyAddedGrid: View {
         }
         .padding(.horizontal)
         .padding(.vertical, 8)
+    }
+}
+
+// MARK: - Empty / unreachable state (iOS 15 stand-in for ContentUnavailableView)
+/// A centered glyph, title and message for an empty or unreachable screen, with an
+/// optional retry button. ContentUnavailableView is iOS 17, so this fills in for it.
+struct UnavailableView: View {
+    let title: String
+    var systemImage: String = "magnifyingglass"
+    var message: String? = nil
+    var actionTitle: String? = nil
+    var action: (() -> Void)? = nil
+
+    var body: some View {
+        VStack(spacing: 10) {
+            Image(systemName: systemImage)
+                .font(.system(size: 46))
+                .foregroundStyle(.secondary)
+            Text(title)
+                .font(.title3.weight(.semibold))
+                .multilineTextAlignment(.center)
+            if let message {
+                Text(message)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+            if let actionTitle, let action {
+                Button(actionTitle, action: action)
+                    .buttonStyle(.bordered)
+                    .padding(.top, 4)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(32)
+    }
+
+    /// Mirrors UnavailableView.search(text:).
+    static func search(text: String) -> UnavailableView {
+        UnavailableView(
+            title: text.isEmpty ? "Search" : "No Results",
+            systemImage: "magnifyingglass",
+            message: text.isEmpty ? nil : "No results for \u{201C}\(text)\u{201D}.")
     }
 }

@@ -5,8 +5,8 @@ import SwiftUI
 /// downloaded one by one swipe away here; songs kept by a downloaded playlist or album
 /// are removed from that playlist or album instead.
 struct DownloadsView: View {
-    @Environment(SubsonicSync.self) private var sync
-    @Environment(PlayerEngine.self) private var player
+    @EnvironmentObject private var sync: SubsonicSync
+    @EnvironmentObject private var player: PlayerEngine
     @State private var confirmRemoveAll = false
 
     var body: some View {

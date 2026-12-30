@@ -12,7 +12,7 @@ enum LibraryFilter: String, CaseIterable, Identifiable {
 
 struct LibraryView: View {
     @EnvironmentObject var library: LibraryStore
-    @Environment(PlayerEngine.self) private var player
+    @EnvironmentObject private var player: PlayerEngine
     @EnvironmentObject var playlists: PlaylistStore
     @EnvironmentObject var stats: PlayStatsStore
 
@@ -25,7 +25,7 @@ struct LibraryView: View {
     private let columns = [GridItem(.flexible(), spacing: 16), GridItem(.flexible(), spacing: 16)]
 
     var body: some View {
-        NavigationStack {
+        NavigationView {
             VStack(spacing: 0) {
                 chips
                 content
@@ -35,10 +35,10 @@ struct LibraryView: View {
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Find in Library")
             .toolbar {
                 if filter == .albums || filter == .songs {
-                    ToolbarItem(placement: .topBarTrailing) { SortMenu(selection: $sort) }
+                    ToolbarItem(placement: .navigationBarTrailing) { SortMenu(selection: $sort) }
                 }
                 if filter == .playlists || filter == .albums {
-                    ToolbarItem(placement: .topBarTrailing) {
+                    ToolbarItem(placement: .navigationBarTrailing) {
                         Button { withAnimation { isGrid.toggle() } } label: {
                             Image(systemName: isGrid ? "list.bullet" : "square.grid.2x2")
                         }
@@ -46,7 +46,7 @@ struct LibraryView: View {
                 }
                 // Shuffle everything you have: your files, downloads, cached songs and,
                 // online, the whole server. Smart Shuffle offline keeps to the phone.
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .navigationBarLeading) {
                     Menu {
                         Button { player.playShuffled(library.tracks) } label: {
                             Label("Shuffle", systemImage: "shuffle")
@@ -58,7 +58,7 @@ struct LibraryView: View {
                     .disabled(library.tracks.isEmpty)
                     .accessibilityLabel("Shuffle Library")
                 }
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Button { showNewPlaylist = true } label: { Image(systemName: "plus") }
                 }
             }
@@ -108,7 +108,7 @@ struct LibraryView: View {
     @ViewBuilder private var emptyState: some View {
         let searching = !query.trimmingCharacters(in: .whitespaces).isEmpty
         if searching {
-            if isCurrentTabEmpty { ContentUnavailableView.search(text: query) }
+            if isCurrentTabEmpty { UnavailableView.search(text: query) }
         } else if library.tracks.isEmpty {
             EmptyLibraryHint()
         }
@@ -319,7 +319,7 @@ struct EmptyLibraryHint: View {
 struct SongsView: View {
     let title: String
     let tracks: [Track]
-    @Environment(PlayerEngine.self) private var player
+    @EnvironmentObject private var player: PlayerEngine
     @State private var sort: ItemSort = .title
     @State private var query = ""
 
@@ -349,7 +349,7 @@ struct SongsView: View {
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $query, prompt: "Find in \(title)")
-        .toolbar { ToolbarItem(placement: .topBarTrailing) { SortMenu(selection: $sort) } }
+        .toolbar { ToolbarItem(placement: .navigationBarTrailing) { SortMenu(selection: $sort) } }
     }
 }
 
@@ -395,15 +395,15 @@ struct AlbumsView: View {
         .navigationTitle("Albums")
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $query, prompt: "Find in Albums")
-        .toolbar { ToolbarItem(placement: .topBarTrailing) { SortMenu(selection: $sort) } }
+        .toolbar { ToolbarItem(placement: .navigationBarTrailing) { SortMenu(selection: $sort) } }
     }
 }
 
 // MARK: - Album detail (Apple Music look)
 struct AlbumDetailView: View {
     let album: Album
-    @Environment(PlayerEngine.self) private var player
-    @Environment(SubsonicSync.self) private var sync: SubsonicSync?
+    @EnvironmentObject private var player: PlayerEngine
+    @EnvironmentObject private var sync: SubsonicSync
     @EnvironmentObject var playlists: PlaylistStore
     @EnvironmentObject var library: LibraryStore
     @State private var addTrack: Track?
@@ -443,7 +443,7 @@ struct AlbumDetailView: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .opacity(sync?.canPlayNow(track) == false ? 0.5 : 1)   // offline, server-only
+                        .opacity(sync.canPlayNow(track) == false ? 0.5 : 1)   // offline, server-only
                         OfflineBadge(track: track)
                         Menu {
                             TrackActions(track: track,
@@ -467,8 +467,8 @@ struct AlbumDetailView: View {
         .navigationTitle(album.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if let sync, sync.isDownloadRule(SubsonicSync.ruleKey(albumID: album.id)) {
-                ToolbarItem(placement: .topBarTrailing) {
+            if sync.isDownloadRule(SubsonicSync.ruleKey(albumID: album.id)) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Menu {
                         Button(role: .destructive) {
                             sync.setDownloadRule(SubsonicSync.ruleKey(albumID: album.id), on: false)
@@ -477,7 +477,7 @@ struct AlbumDetailView: View {
                 }
             }
         }
-        .sheet(item: $addTrack) { AddToPlaylistView(track: $0).environmentObject(playlists).environmentObject(library) }
+        .sheet(item: $addTrack) { AddToPlaylistView(track: $0).appStores() }
     }
 }
 
@@ -534,7 +534,7 @@ struct SortMenu: View {
 
 struct PlayShuffleButtons: View {
     let tracks: [Track]
-    @Environment(PlayerEngine.self) private var player
+    @EnvironmentObject private var player: PlayerEngine
 
     var body: some View {
         HStack(spacing: 12) {
