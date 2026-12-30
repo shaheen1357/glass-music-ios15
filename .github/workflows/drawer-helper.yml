@@ -1,0 +1,50 @@
+name: Build drawer_helper.exe
+
+# Standalone Windows build of the Coccinelle POS cash-drawer helper.
+# Independent of the Music app build (build.yml): different runner, and it only
+# touches tools/drawer-helper/. Runs on push to that folder, or manually.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'tools/drawer-helper/**'
+      - '.github/workflows/drawer-helper.yml'
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install build dependencies
+        working-directory: tools/drawer-helper
+        run: pip install pyinstaller pywin32
+
+      - name: Build drawer_helper.exe
+        working-directory: tools/drawer-helper
+        run: pyinstaller --onefile --console --name drawer_helper --hidden-import win32print drawer_helper.py
+
+      - name: Bundle config + service scripts next to the exe
+        working-directory: tools/drawer-helper
+        shell: cmd
+        run: |
+          copy /Y config.ini dist\config.ini
+          copy /Y install_service.bat dist\install_service.bat
+          copy /Y uninstall_service.bat dist\uninstall_service.bat
+          copy /Y README.md dist\README.md
+
+      - name: Upload the ready-to-deploy folder
+        uses: actions/upload-artifact@v5
+        with:
+          name: drawer_helper-windows
+          path: tools/drawer-helper/dist/
+          if-no-files-found: error
+          retention-days: 30

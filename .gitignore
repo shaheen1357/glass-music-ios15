@@ -1,0 +1,16 @@
+# XcodeGen output (generated in CI)
+Music.xcodeproj/
+# Build output
+build/
+DerivedData/
+Payload/
+*.ipa
+# macOS
+.DS_Store
+__pycache__/
+*.pyc
+# folderlinks runtime files live on the server only (login, memory, log)
+tools/folderlinks/.env
+tools/folderlinks/state.json*
+tools/folderlinks/run.log
+tools/folderlinks/.lock
