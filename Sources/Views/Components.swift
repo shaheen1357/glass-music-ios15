@@ -623,3 +623,20 @@ struct UnavailableView: View {
             message: text.isEmpty ? nil : "No results for \u{201C}\(text)\u{201D}.")
     }
 }
+
+// MARK: - Live performance readout (Settings → Diagnostics turns it on)
+/// A small CPU / memory / hitches HUD shown over the UI only while the Performance
+/// Log is running, so the numbers are visible as you scroll the thing you're testing.
+struct PerfOverlay: View {
+    @ObservedObject private var perf = PerfLog.shared
+    var body: some View {
+        if perf.isRunning {
+            Text("\(Int(perf.cpu))%  \(Int(perf.memoryMB))MB  \(perf.hitchesPerSec)h")
+                .font(.caption2.monospacedDigit().weight(.semibold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 8).padding(.vertical, 4)
+                .background(.black.opacity(0.55), in: Capsule())
+                .allowsHitTesting(false)
+        }
+    }
+}

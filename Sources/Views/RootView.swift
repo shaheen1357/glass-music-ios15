@@ -31,6 +31,9 @@ struct RootView: View {
     var body: some View {
         tabs
             .tint(Color.accentColor)
+            .overlay(alignment: .bottomLeading) {
+                PerfOverlay().padding(.leading, 10).padding(.bottom, 96)
+            }
             .fullScreenCover(isPresented: $showNowPlaying) {
                 NowPlayingView(isPresented: $showNowPlaying)
                     .environmentObject(player)

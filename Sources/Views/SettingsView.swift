@@ -17,6 +17,7 @@ struct SettingsView: View {
     @State private var exportItem: ExportItem?
     @State private var showRestore = false
     @State private var restoreMessage: String?
+    @ObservedObject private var perf = PerfLog.shared
 
     var body: some View {
         NavigationView {
@@ -242,6 +243,19 @@ struct SettingsView: View {
                     }
                     Text("Local hi-res player · FLAC, ALAC, AAC, MP3, WAV, AIFF")
                         .font(.footnote).foregroundStyle(.secondary)
+                }
+
+                Section("Diagnostics") {
+                    Toggle("Performance Log", isOn: Binding(get: { perf.isRunning },
+                                                            set: { _ in perf.toggle() }))
+                    if perf.isRunning {
+                        Text("CPU \(Int(perf.cpu))%   \(Int(perf.memoryMB)) MB   \(perf.hitchesPerSec) hitch/s")
+                            .font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
+                    }
+                    if let f = perf.currentFile {
+                        Text("Writing \(f) — pull it from Files → On My iPhone → Music.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
                 }
             }
             .navigationTitle("Settings")
