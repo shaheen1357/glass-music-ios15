@@ -255,6 +255,8 @@ struct NowPlayingView: View {
                         if library.artist(for: t) != nil {
                             Button { showArtist = true } label: { Label("Go to Artist", systemImage: "music.mic") }
                         }
+                        Divider()
+                        SleepTimerMenu { Label("Sleep Timer", systemImage: "moon.zzz") }
                     }
                 } label: {
                     Image(systemName: "ellipsis").font(.headline).foregroundStyle(.white)
@@ -280,7 +282,7 @@ struct NowPlayingView: View {
     private var artwork: some View {
         ArtworkView(id: player.currentTrack?.id ?? "np", data: player.currentTrack?.artworkData, corner: 16)
             .aspectRatio(1, contentMode: .fit)
-            .frame(maxWidth: 300, maxHeight: 300)
+            .frame(maxWidth: Layout.s(300), maxHeight: Layout.s(300))
             .scaleEffect(player.isPlaying ? 1.0 : 0.86)
             .shadow(color: .black.opacity(0.4), radius: 24, y: 12)
             .animation(.spring(response: 0.4, dampingFraction: 0.7), value: player.isPlaying)
@@ -322,24 +324,24 @@ struct NowPlayingView: View {
 
     private var controls: some View {
         HStack {
-            Button { Haptics.tap(); player.previous() } label: { Image(systemName: "backward.fill").font(.title) }
+            Button { Haptics.tap(); player.previous() } label: { Image(systemName: "backward.fill").font(.title2) }
                 .accessibilityLabel("Previous")
             Spacer()
             Button { Haptics.tap(.medium); player.togglePlayPause() } label: {
                 if player.isLoading {
-                    ProgressView().controlSize(.large).frame(width: 54, height: 54)
+                    ProgressView().controlSize(.large).frame(width: 46, height: 46)
                 } else if player.loadError != nil {
                     // Same signal as the mini player: tap to try again.
-                    Image(systemName: "exclamationmark.circle").font(.system(size: 54)).foregroundStyle(.red)
+                    Image(systemName: "exclamationmark.circle").font(.system(size: 46)).foregroundStyle(.red)
                 } else {
-                    Image(systemName: player.isPlaying ? "pause.fill" : "play.fill").font(.system(size: 54))
+                    Image(systemName: player.isPlaying ? "pause.fill" : "play.fill").font(.system(size: 46))
                 }
             }
             .accessibilityLabel(player.isLoading ? "Loading"
                                 : player.loadError != nil ? (player.loadError ?? "Couldn't play")
                                 : player.isPlaying ? "Pause" : "Play")
             Spacer()
-            Button { Haptics.tap(); player.next() } label: { Image(systemName: "forward.fill").font(.title) }
+            Button { Haptics.tap(); player.next() } label: { Image(systemName: "forward.fill").font(.title2) }
                 .accessibilityLabel("Next")
         }
         .foregroundStyle(.white)
@@ -373,26 +375,20 @@ struct NowPlayingView: View {
 // MARK: - utility row is defined as an extension member below
 
 extension NowPlayingView {
+    // Sleep timer moved into the ⋯ menu; this row keeps the two it leaves behind.
     var utilityRow: some View {
         HStack {
-            SleepTimerMenu {
-                HStack(spacing: 6) {
-                    Image(systemName: "moon.zzz")
-                    if player.sleepTimerMinutes != nil || player.sleepAtTrackEnd {
-                        SleepStatusText().font(.caption)
-                    }
-                }
-                .foregroundStyle((player.sleepTimerMinutes != nil || player.sleepAtTrackEnd)
-                                 ? Color.accentColor : .white.opacity(0.85))
-            }
             Spacer()
             Button { showLyrics = true } label: {
                 Image(systemName: "quote.bubble").foregroundStyle(.white.opacity(0.85))
             }
+            .accessibilityLabel("Lyrics")
             Spacer()
             Button { showQueue = true } label: {
                 Image(systemName: "list.bullet").foregroundStyle(.white.opacity(0.85))
             }
+            .accessibilityLabel("Queue")
+            Spacer()
         }
         .font(.title3)
         .padding(.top, 2)

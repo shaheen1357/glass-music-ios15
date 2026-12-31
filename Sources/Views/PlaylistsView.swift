@@ -450,7 +450,7 @@ struct PlaylistDetailView: View {
                 }
             } label: {
                 Image(systemName: "arrow.up.arrow.down")
-                    .font(.title3).foregroundStyle(.primary)
+                    .font(.body).foregroundStyle(.primary)
             }
             .accessibilityLabel("Sort")
             CollectionDownloadButton(ruleKey: SubsonicSync.ruleKey(playlistID: playlistID), tracks: storedTracks)
@@ -459,7 +459,7 @@ struct PlaylistDetailView: View {
                 stats.recordPlaylistInteraction(playlistID)
                 player.playShuffled(displayedTracks)
             } label: {
-                Image(systemName: "shuffle").font(.title2)
+                Image(systemName: "shuffle").font(.title3)
                     .foregroundStyle(displayedTracks.isEmpty ? Color.secondary : Color.accentColor)
             }
             .contextMenu {
@@ -486,7 +486,7 @@ struct PlaylistDetailView: View {
 
     private func iconButton(_ icon: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: icon).font(.title3).foregroundStyle(.primary)
+            Image(systemName: icon).font(.body).foregroundStyle(.primary)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
