@@ -98,13 +98,14 @@ struct LyricsView: View {
 private struct KaraokeScroll: View {
     let lines: [LyricLine]
     @EnvironmentObject private var player: PlayerEngine
+    @EnvironmentObject private var playhead: Playhead
     @State private var userScrolling = false
     @State private var resumeTask: Task<Void, Never>?
 
     // Last line whose timestamp has passed (binary search — cheap per tick).
     private var activeIndex: Int? {
         guard !lines.isEmpty else { return nil }
-        let t = player.currentTime
+        let t = playhead.time
         var lo = 0, hi = lines.count - 1, ans: Int? = nil
         while lo <= hi {
             let mid = (lo + hi) / 2

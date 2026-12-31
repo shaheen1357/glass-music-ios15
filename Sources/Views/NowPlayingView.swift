@@ -81,10 +81,10 @@ struct MiniPlayerView: View {
 // rebuilding five times a second (the same fix ProgressScrubber makes for the
 // full player). Only this 2pt line re-evaluates per tick.
 private struct MiniProgressBar: View {
-    @EnvironmentObject private var player: PlayerEngine
+    @EnvironmentObject private var playhead: Playhead
     var body: some View {
         GeometryReader { geo in
-            let frac = player.duration > 0 ? min(1, max(0, player.currentTime / player.duration)) : 0
+            let frac = playhead.duration > 0 ? min(1, max(0, playhead.time / playhead.duration)) : 0
             Capsule().fill(Color.accentColor)
                 .frame(width: geo.size.width * frac, height: 2)
                 .frame(maxHeight: .infinity, alignment: .bottom)
@@ -99,6 +99,7 @@ private struct MiniProgressBar: View {
 // sleep-timer menu and re-decoding the backdrop every tick.
 private struct ProgressScrubber: View {
     @EnvironmentObject private var player: PlayerEngine
+    @EnvironmentObject private var playhead: Playhead
     @State private var scrub: Double = 0
     @State private var isScrubbing = false
 
@@ -114,7 +115,7 @@ private struct ProgressScrubber: View {
                     Spacer()
                 }
             } else {
-                Slider(value: $scrub, in: 0...max(player.duration, 0.1),
+                Slider(value: $scrub, in: 0...max(playhead.duration, 0.1),
                        onEditingChanged: { editing in
                            isScrubbing = editing
                            if !editing { player.seek(to: scrub) }
@@ -126,14 +127,14 @@ private struct ProgressScrubber: View {
                     // Apple-Music style: the format sits between the times.
                     if let tag = player.nowFormat { FormatTagView(text: tag) }
                     Spacer()
-                    Text("-" + formatTime(max(0, player.duration - scrub)))
+                    Text("-" + formatTime(max(0, playhead.duration - scrub)))
                 }
             }
         }
         .font(.caption)
         .foregroundStyle(.white.opacity(0.65))
-        .onAppear { scrub = player.currentTime }
-        .onChange(of: player.currentTime) { newValue in
+        .onAppear { scrub = playhead.time }
+        .onChange(of: playhead.time) { newValue in
             if !isScrubbing { scrub = newValue }
         }
     }
@@ -197,7 +198,7 @@ struct NowPlayingView: View {
         }
         .sheet(isPresented: $showLyrics) {
             if let t = player.currentTrack {
-                LyricsView(track: t).environmentObject(player)
+                LyricsView(track: t).environmentObject(player).environmentObject(player.playhead)
             }
         }
         .sheet(isPresented: $showAlbum) {

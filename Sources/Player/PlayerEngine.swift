@@ -17,8 +17,20 @@ final class PlayerEngine: ObservableObject {
     @Published private(set) var isLoading = false
     /// Why the last song couldn't start, shown under the controls; nil when fine.
     @Published private(set) var loadError: String?
-    @Published var currentTime: Double = 0
-    @Published var duration: Double = 0
+    /// Position lives in its own observer so its ~4Hz ticks re-render only the
+    /// progress views, not every row observing the player. currentTime/duration stay
+    /// as the engine's own accessors, so all the playback logic reads and writes them
+    /// unchanged — the writes just land on the Playhead, whose objectWillChange is the
+    /// one the scrubber and progress bar watch.
+    let playhead = Playhead()
+    var currentTime: Double {
+        get { playhead.time }
+        set { playhead.time = newValue }
+    }
+    var duration: Double {
+        get { playhead.duration }
+        set { playhead.duration = newValue }
+    }
     @Published var repeatMode: RepeatMode = .off
     @Published var isShuffled = false          // normal shuffle: bounded to the current queue
     @Published var isSmartShuffle = false      // smart shuffle: unbounded radio from the whole library

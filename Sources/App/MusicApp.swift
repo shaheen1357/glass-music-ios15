@@ -20,6 +20,7 @@ struct MusicApp: App {
             RootView()
                 .environmentObject(library)
                 .environmentObject(player)
+                .environmentObject(player.playhead)
                 .environmentObject(playlists)
                 .environmentObject(stats)
                 .environmentObject(recents)

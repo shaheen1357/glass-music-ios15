@@ -21,6 +21,11 @@ struct LibraryView: View {
     @State private var isGrid = false
     @State private var sort: ItemSort = .recentlyAdded
     @State private var showNewPlaylist = false
+    // The recency order is snapshotted here and refreshed only on appear or add/
+    // remove — never live on a play. Playing a track records a playlist interaction,
+    // which would otherwise re-sort this list under a pushed PlaylistDetailView and
+    // pop you back out of it (an iOS 15 List+NavigationView quirk).
+    @State private var playlistOrder: [Playlist] = []
 
     private let columns = [GridItem(.flexible(), spacing: 16), GridItem(.flexible(), spacing: 16)]
 
@@ -65,6 +70,10 @@ struct LibraryView: View {
             .sheet(isPresented: $showNewPlaylist) {
                 NewPlaylistSheet { name in _ = playlists.createPlaylist(name: name) }
             }
+            // Re-snapshot on arrival (and on add/remove) so recency is current when you
+            // land here, but NOT while a detail is pushed — that's what stops the pop.
+            .onAppear { playlistOrder = orderedPlaylists() }
+            .onChange(of: playlists.playlists.count) { _ in playlistOrder = orderedPlaylists() }
         }
     }
 
@@ -124,12 +133,19 @@ struct LibraryView: View {
     }
 
     // MARK: Playlists
+    // Pinned first, then most-recently-played on top (never-played keep order).
+    private func orderedPlaylists() -> [Playlist] {
+        let all = playlists.playlists
+        return all.filter { $0.isPinned } + stats.byLastPlayed(all.filter { !$0.isPinned })
+    }
+
     private var displayedPlaylists: [Playlist] {
         let q = query.trimmingCharacters(in: .whitespaces)
-        let all = q.isEmpty ? playlists.playlists
-            : playlists.playlists.filter { $0.name.localizedCaseInsensitiveContains(q) }
-        // Pinned first, then most-recently-played on top (never-played keep order).
-        return all.filter { $0.isPinned } + stats.byLastPlayed(all.filter { !$0.isPinned })
+        // Fall back to a live sort only before the first snapshot (or with none), so
+        // the first frame isn't empty; once snapshotted, the order holds steady.
+        let base = playlistOrder.isEmpty ? orderedPlaylists() : playlistOrder
+        guard !q.isEmpty else { return base }
+        return base.filter { $0.name.localizedCaseInsensitiveContains(q) }
     }
 
     @ViewBuilder private var playlistsContent: some View {

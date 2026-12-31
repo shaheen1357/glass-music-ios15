@@ -10,6 +10,7 @@ extension View {
         let s = AppServices.shared
         return self
             .environmentObject(s.player)
+            .environmentObject(s.player.playhead)
             .environmentObject(s.library)
             .environmentObject(s.playlists)
             .environmentObject(s.stats)
@@ -33,6 +34,7 @@ struct RootView: View {
             .fullScreenCover(isPresented: $showNowPlaying) {
                 NowPlayingView(isPresented: $showNowPlaying)
                     .environmentObject(player)
+                    .environmentObject(player.playhead)
                     .environmentObject(playlists)
                     .environmentObject(library)
             }
