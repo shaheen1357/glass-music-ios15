@@ -419,7 +419,7 @@ struct PlaylistDetailView: View {
         VStack(alignment: .leading, spacing: 14) {
             PlaylistCover(tracks: storedTracks, kind: playlist?.kind ?? .user, corner: 12,
                           coverData: playlist?.coverImageData)
-                .frame(width: Layout.s(210), height: Layout.s(210))
+                .frame(width: 210, height: 210)
                 .shadow(color: .black.opacity(0.2), radius: 12, y: 6)
                 .frame(maxWidth: .infinity)
 
@@ -450,7 +450,7 @@ struct PlaylistDetailView: View {
                 }
             } label: {
                 Image(systemName: "arrow.up.arrow.down")
-                    .font(.body).foregroundStyle(.primary)
+                    .font(.title3).foregroundStyle(.primary)
             }
             .accessibilityLabel("Sort")
             CollectionDownloadButton(ruleKey: SubsonicSync.ruleKey(playlistID: playlistID), tracks: storedTracks)
@@ -459,7 +459,7 @@ struct PlaylistDetailView: View {
                 stats.recordPlaylistInteraction(playlistID)
                 player.playShuffled(displayedTracks)
             } label: {
-                Image(systemName: "shuffle").font(.title3)
+                Image(systemName: "shuffle").font(.title2)
                     .foregroundStyle(displayedTracks.isEmpty ? Color.secondary : Color.accentColor)
             }
             .contextMenu {
@@ -486,7 +486,7 @@ struct PlaylistDetailView: View {
 
     private func iconButton(_ icon: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: icon).font(.body).foregroundStyle(.primary)
+            Image(systemName: icon).font(.title3).foregroundStyle(.primary)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
@@ -704,7 +704,7 @@ struct EditPlaylistDetailsView: View {
                                     }
                                 }
                             }
-                            .frame(width: Layout.s(160), height: Layout.s(160))
+                            .frame(width: 160, height: 160)
                             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                         }
                         .buttonStyle(.plain)

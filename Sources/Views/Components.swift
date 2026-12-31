@@ -1,6 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 import UIKit
+import ImageIO
 
 // MARK: - Haptics (light physical feedback on transport + toggles)
 // UIFeedbackGenerator is @MainActor-isolated; every caller is already on the main
@@ -104,19 +105,38 @@ struct ArtworkView: View {
                 return
             }
             guard let data else { return }
-            // UIImage(data:) is LAZY — it defers the pixel decode to the main
-            // thread at draw time, which is the real scroll-jank source.
-            // preparingForDisplay() forces the full decode HERE, off the main
-            // thread, so drawing the cell is just a cheap blit.
-            let img = await Task.detached(priority: .userInitiated) { () -> UIImage? in
-                guard let raw = UIImage(data: data) else { return nil }
-                return raw.preparingForDisplay() ?? raw
-            }.value
+            // Decode off the main thread AND straight to display size. A full-res
+            // decode deferred to draw time is the scroll-jank source; a full-res
+            // bitmap kept in memory is the battery/memory source. Downsampling does
+            // both at once — server covers are often 1000px+, and one cache entry
+            // (keyed by id) feeds every size from a 44pt row to the full player.
+            let img = await Task.detached(priority: .userInitiated) { Self.downsample(data, maxPixel: 640) }.value
             guard let img else { return }
             let cost = img.cgImage.map { $0.bytesPerRow * $0.height } ?? 0
             ArtworkCache.shared.setObject(img, forKey: id as NSString, cost: cost)
             decoded = img
         }
+    }
+
+    /// Decode straight to `maxPixel` on the longest edge instead of the full-res
+    /// source. ImageIO never materializes the full bitmap, which is the memory and
+    /// decode win; ShouldCacheImmediately forces the decode here, off the main thread.
+    /// Falls back to a plain decode if the source can't be read.
+    static func downsample(_ data: Data, maxPixel: CGFloat) -> UIImage? {
+        let srcOpts = [kCGImageSourceShouldCache: false] as CFDictionary
+        guard let src = CGImageSourceCreateWithData(data as CFData, srcOpts) else {
+            return UIImage(data: data)?.preparingForDisplay()
+        }
+        let opts: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixel
+        ]
+        guard let cg = CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary) else {
+            return UIImage(data: data)?.preparingForDisplay()
+        }
+        return UIImage(cgImage: cg)
     }
 }
 

@@ -187,13 +187,13 @@ private struct StationTile: View {
         Button { RadioPlayback.play(station, player: player) } label: {
             // Same tile as Home's shelves: 150pt art, 8pt corners, name then a caption.
             VStack(alignment: .leading, spacing: 6) {
-                StationArt(station: station, corner: 8).frame(width: Layout.s(150), height: Layout.s(150))
+                StationArt(station: station, corner: 8).frame(width: 150, height: 150)
                 Text(station.name).font(.subheadline).lineLimit(1)
                     .foregroundStyle(.primary)
-                    .frame(width: Layout.s(150), alignment: .leading)
+                    .frame(width: 150, alignment: .leading)
                 Text(station.subtitle.isEmpty ? "Radio" : station.subtitle)
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                    .frame(width: Layout.s(150), alignment: .leading)
+                    .frame(width: 150, alignment: .leading)
             }
         }
         .buttonStyle(.plain)
