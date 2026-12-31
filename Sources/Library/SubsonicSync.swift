@@ -903,7 +903,12 @@ final class SubsonicSync: ObservableObject {
         let bg = BackgroundDownloads.shared
         bg.onProgress = { [weak self] sid, f in
             guard let self, self.queuedIDs.contains(sid) else { return }
-            self.fetchProgress[sid] = f
+            // Publish on a 2% step or at completion, not every byte: this is @Published
+            // and six view trees observe it, so an un-throttled tick re-renders the
+            // whole library while a download runs. The ring animates between points.
+            if abs(f - (self.fetchProgress[sid] ?? -1)) >= 0.02 || f >= 1 {
+                self.fetchProgress[sid] = f
+            }
         }
         bg.onFinished = { [weak self] sid, landed, cancelled, bytes in
             self?.downloadFinished(sid, landed: landed, cancelled: cancelled, bytes: bytes)
@@ -1093,7 +1098,11 @@ final class SubsonicSync: ObservableObject {
                                                   maxBitRate: rate, format: rate != nil ? "mp3" : nil) { [weak self] f in
                 Task { @MainActor in
                     guard let self, self.fetchingIDs.contains(sid) else { return }
-                    self.fetchProgress[sid] = f
+                    // 2%-step publish (see restoreDownloads) — don't re-render every
+                    // observer of this store on each progress byte.
+                    if abs(f - (self.fetchProgress[sid] ?? -1)) >= 0.02 || f >= 1 {
+                        self.fetchProgress[sid] = f
+                    }
                 }
             }
         }
