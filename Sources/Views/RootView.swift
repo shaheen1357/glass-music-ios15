@@ -27,6 +27,7 @@ struct RootView: View {
     @EnvironmentObject var library: LibraryStore
     @State private var showNowPlaying = false
     @State private var selection = 0
+    @ObservedObject private var addTo = AddToPlaylistPresenter.shared
 
     var body: some View {
         tabs
@@ -34,12 +35,25 @@ struct RootView: View {
             .overlay(alignment: .bottomLeading) {
                 PerfOverlay().padding(.leading, 10).padding(.bottom, 96)
             }
+            // The single Add-to-Playlist sheet for every row across the tabs, replacing the
+            // per-row sheet each TrackRow used to carry. Held back while the Now Playing
+            // cover is up — the cover sits above the tabs and carries its own copy below, so
+            // the two never try to present the same track at once.
+            .sheet(item: Binding(get: { showNowPlaying ? nil : addTo.track },
+                                 set: { addTo.track = $0 })) { t in
+                AddToPlaylistView(track: t).appStores()
+            }
             .fullScreenCover(isPresented: $showNowPlaying) {
                 NowPlayingView(isPresented: $showNowPlaying)
                     .environmentObject(player)
                     .environmentObject(player.playhead)
                     .environmentObject(playlists)
                     .environmentObject(library)
+                    // The same sheet for the queue rows inside Now Playing, which presents
+                    // above the tabs and so needs its own anchor.
+                    .sheet(item: $addTo.track) { t in
+                        AddToPlaylistView(track: t).appStores()
+                    }
             }
     }
 

@@ -276,7 +276,6 @@ struct TrackRow: View {
     @EnvironmentObject var playlists: PlaylistStore
     @EnvironmentObject var library: LibraryStore
     @EnvironmentObject private var sync: SubsonicSync
-    @State private var showAdd = false
 
     private var isCurrent: Bool { player.currentTrack?.id == track.id }
     private var isPending: Bool { track.isPending }
@@ -324,14 +323,12 @@ struct TrackRow: View {
             offlineBadge                        // its own switch: tapping it never plays
 
             Menu {
-                TrackActions(track: track, onPlay: onPlay, onAddToPlaylist: { showAdd = true })
+                TrackActions(track: track, onPlay: onPlay,
+                             onAddToPlaylist: { AddToPlaylistPresenter.shared.track = track })
             } label: {
                 TrackMenuLabel()
             }
             .buttonStyle(.plain)
-        }
-        .sheet(isPresented: $showAdd) {
-            AddToPlaylistView(track: track).appStores()
         }
         .alert("You're Offline", isPresented: $showOffline) {
             Button("OK", role: .cancel) {}

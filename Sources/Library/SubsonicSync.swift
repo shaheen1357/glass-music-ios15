@@ -683,9 +683,13 @@ final class SubsonicSync: ObservableObject {
     }
 
     /// True when a downloaded playlist or album keeps this song on the phone.
+    /// pinnedIDs (manualIDs ∪ every rule's songs) is kept current by reconcileDownloads();
+    /// this is only ever reached after isManuallyDownloaded() has already said no, so a hit
+    /// here means a collection holds it. An O(1) set lookup instead of re-resolving every
+    /// rule's whole track list — the ••• menu builds this eagerly for every row on scroll.
     func isHeldByCollection(_ track: Track) -> Bool {
         guard let sid = SubsonicID.serverID(for: track) else { return false }
-        return downloadRules.contains { serverIDs(forRule: $0).contains(sid) }
+        return pinnedIDs.contains(sid)
     }
 
     func download(_ track: Track, allowCellular: Bool = false) {
@@ -1044,17 +1048,25 @@ final class SubsonicSync: ObservableObject {
         if !SubsonicID.isRemote(track) {
             return FormatTag.forFile(track.url, duration: track.duration).map { "\($0) · on this phone" }
         }
+        // Decide where it plays from with availability() — the same in-memory-first
+        // check the row badge uses — so a streaming row (the common case on scroll)
+        // answers from the stem snapshot and never touches the disk here. Only a
+        // downloaded or cached row pays a fileExists, and only to name its format.
         let u = SubsonicCache.currentURL(for: track.url)
-        if SubsonicCache.isDownloaded(u) {
+        switch availability(track) {
+        case .downloaded:
             return FormatTag.forFile(SubsonicCache.downloadedFile(for: u), duration: track.duration)
                 .map { "Downloaded · \($0)" }
+        case .cached:
+            if let c = SubsonicCache.cachedFile(for: u) {
+                return FormatTag.forFile(c, duration: track.duration).map { "Cached · \($0)" }
+            }
+            fallthrough
+        default:
+            if let rate = streamQuality.bitRate { return "Streams as MP3 \(rate)" }
+            let original = FormatTag.forFile(track.url, duration: 0) ?? "original"
+            return "Streams as \(original) · whole file first"
         }
-        if let c = SubsonicCache.cachedFile(for: u) {
-            return FormatTag.forFile(c, duration: track.duration).map { "Cached · \($0)" }
-        }
-        if let rate = streamQuality.bitRate { return "Streams as MP3 \(rate)" }
-        let original = FormatTag.forFile(track.url, duration: 0) ?? "original"
-        return "Streams as \(original) · whole file first"
     }
 
     // MARK: - Playback seam + scrobble
