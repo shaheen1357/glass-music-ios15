@@ -77,7 +77,8 @@ final class LibraryStore: ObservableObject {
     /// drop away. `force: true` re-parses everything (Settings → Rescan).
     func scan(force: Bool = false) async {
         isScanning = true
-        defer { isScanning = false; hasLoadedOnce = true }
+        PerfLog.shared.event("scan start")
+        defer { isScanning = false; hasLoadedOnce = true; PerfLog.shared.event("scan end") }
 
         // Instant: paint last session's library (local + server catalog) from cache
         // before touching disk — so browsing works offline and appears instantly.

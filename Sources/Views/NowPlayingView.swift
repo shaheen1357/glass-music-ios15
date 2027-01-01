@@ -188,6 +188,7 @@ struct NowPlayingView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(background)
         .preferredColorScheme(.dark)
+        .perfScreen("Now Playing")
         .sheet(isPresented: $showQueue) {
             QueueView().appStores()
         }

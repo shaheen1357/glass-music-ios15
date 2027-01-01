@@ -334,6 +334,7 @@ struct PlaylistDetailView: View {
         .environment(\.editMode, $editMode)
         .navigationTitle(playlist?.name ?? "Playlist")
         .navigationBarTitleDisplayMode(.inline)
+        .perfScreen("Playlist")
         .searchable(text: $query, prompt: "Find in Playlist")
         // A downloaded playlist follows its edits: added songs download, removed go.
         .onChange(of: playlist?.trackIDs ?? []) { _ in sync.reconcileDownloads() }

@@ -18,6 +18,9 @@ final class PerfLog: NSObject, ObservableObject {
     @Published private(set) var memoryMB: Double = 0
     @Published private(set) var hitchesPerSec: Int = 0
     @Published private(set) var currentFile: String?
+    /// What the app is doing right now — the active screen, set by views on appear —
+    /// so a CPU spike in the log reads as "88% while on Library", not a bare number.
+    @Published private(set) var context: String = "—"
 
     private var timer: Timer?
     private var link: CADisplayLink?
@@ -29,6 +32,22 @@ final class PerfLog: NSObject, ObservableObject {
     private override init() { super.init() }
 
     func toggle() { isRunning ? stop() : startLogging() }
+
+    /// The active screen, set by views via `.perfScreen(_:)`. Also drops a marker line
+    /// so the log shows exactly when the screen changed.
+    func setContext(_ s: String) {
+        guard context != s else { return }
+        context = s
+        event("→ \(s)")
+    }
+
+    /// A one-off timestamped marker (play, scan start, download finish…) written right
+    /// away, so discrete actions line up against the per-second samples.
+    func event(_ name: String) {
+        guard isRunning, let h = handle else { return }
+        let line = String(format: "%.1f,,,,* %@\n", Date().timeIntervalSince(start), name)
+        if let d = line.data(using: .utf8) { h.write(d) }
+    }
 
     func startLogging() {
         guard !isRunning else { return }
@@ -68,7 +87,7 @@ final class PerfLog: NSObject, ObservableObject {
         let m = PerfLog.memoryFootprintMB()
         let h = hitchCount; hitchCount = 0
         cpu = c; memoryMB = m; hitchesPerSec = h
-        let line = String(format: "%.1f,%.1f,%.1f,%d\n", Date().timeIntervalSince(start), c, m, h)
+        let line = String(format: "%.1f,%.1f,%.1f,%d,%@\n", Date().timeIntervalSince(start), c, m, h, context)
         if let data = line.data(using: .utf8) { handle?.write(data) }
     }
 
@@ -80,7 +99,7 @@ final class PerfLog: NSObject, ObservableObject {
             ?? FileManager.default.temporaryDirectory
         let url = dir.appendingPathComponent(name)
         FileManager.default.createFile(atPath: url.path,
-                                       contents: "elapsed_s,cpu_pct,mem_mb,hitches\n".data(using: .utf8))
+                                       contents: "elapsed_s,cpu_pct,mem_mb,hitches,context\n".data(using: .utf8))
         handle = try? FileHandle(forWritingTo: url)
         handle?.seekToEndOfFile()
         currentFile = name

@@ -72,6 +72,7 @@ struct RootView: View {
                         }
                 }
             }
+            .perfScreen(title)
             .tabItem { Label(title, systemImage: icon) }
             .tag(tag)
     }

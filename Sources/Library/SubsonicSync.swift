@@ -884,6 +884,7 @@ final class SubsonicSync: ObservableObject {
     }
 
     private func downloadFinished(_ sid: String, landed: Bool, cancelled: Bool, bytes: Int64) {
+        PerfLog.shared.event(cancelled ? "download cancelled" : "download done")
         // A cancel is always ours (removed, or re-queued to go over mobile data), and
         // the bookkeeping was done when we cancelled. Acting on it here could clear a
         // song re-queued a moment ago.
@@ -1098,6 +1099,7 @@ final class SubsonicSync: ObservableObject {
         let suffix = rate != nil ? "mp3" : (track.url.pathExtension.isEmpty ? "mp3" : track.url.pathExtension)
         fetchingIDs.insert(sid)
         fetchProgress[sid] = 0
+        PerfLog.shared.event("download start")
         let task = Task<URL?, Never> {
             try? await SubsonicCache.ensureCached(id: sid, suffix: suffix, using: client,
                                                   maxBitRate: rate, format: rate != nil ? "mp3" : nil) { [weak self] f in

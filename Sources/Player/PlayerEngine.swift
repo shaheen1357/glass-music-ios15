@@ -804,6 +804,7 @@ final class PlayerEngine: ObservableObject {
     }
 
     private func resume() {
+        PerfLog.shared.event("play")
         abortTransition()
         if let p = streamPlayer {
             activateSession()
@@ -859,6 +860,7 @@ final class PlayerEngine: ObservableObject {
     }
 
     private func pause() {
+        PerfLog.shared.event("pause")
         abortTransition()
         if let p = streamPlayer {
             p.pause()

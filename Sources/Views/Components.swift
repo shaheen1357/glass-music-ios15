@@ -640,3 +640,11 @@ struct PerfOverlay: View {
         }
     }
 }
+
+extension View {
+    /// Tags the active screen in the Performance Log, so a CPU sample reads as
+    /// "88% while on Library" instead of a bare number. No-op unless the log is on.
+    func perfScreen(_ name: String) -> some View {
+        onAppear { PerfLog.shared.setContext(name) }
+    }
+}
