@@ -61,7 +61,9 @@ struct RootView: View {
     // list never hides its last row behind the strip.
     @ViewBuilder private func tab<V: View>(_ content: V, _ title: String, _ icon: String, _ tag: Int) -> some View {
         content
-            .safeAreaInset(edge: .bottom, spacing: 0) {
+            // A little spacing so the list's last row clears the mini player instead
+            // of resting tight against (or under) it at the scroll limit.
+            .safeAreaInset(edge: .bottom, spacing: 10) {
                 if player.currentTrack != nil {
                     MiniPlayerView(showNowPlaying: $showNowPlaying)
                         .background(.ultraThinMaterial)

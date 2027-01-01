@@ -1,5 +1,6 @@
 import SwiftUI
 import MediaPlayer
+import AVKit
 
 // MARK: - Mini player (docked above the tab bar)
 struct MiniPlayerView: View {
@@ -255,8 +256,6 @@ struct NowPlayingView: View {
                             Button { showArtist = true } label: { Label("Go to Artist", systemImage: "music.mic") }
                         }
                         Divider()
-                        Button { showLyrics = true } label: { Label("Lyrics", systemImage: "quote.bubble") }
-                        Button { showQueue = true } label: { Label("Up Next", systemImage: "list.bullet") }
                         SleepTimerMenu { Label("Sleep Timer", systemImage: "moon.zzz") }
                     }
                 } label: {
@@ -359,7 +358,17 @@ struct NowPlayingView: View {
             .accessibilityLabel("Shuffle")
             .accessibilityValue(player.isSmartShuffle ? "Smart" : (player.isShuffled ? "On" : "Off"))
             Spacer()
-            VolumeSlider().frame(height: 28).frame(maxWidth: .infinity).padding(.horizontal, 16)
+            Button { showLyrics = true } label: {
+                Image(systemName: "quote.bubble").foregroundStyle(.white.opacity(0.85))
+            }
+            .accessibilityLabel("Lyrics")
+            Spacer()
+            Button { showQueue = true } label: {
+                Image(systemName: "list.bullet").foregroundStyle(.white.opacity(0.85))
+            }
+            .accessibilityLabel("Up Next")
+            Spacer()
+            AirPlayButton().frame(width: 30, height: 30)
             Spacer()
             Button { Haptics.select(); player.cycleRepeat() } label: {
                 Image(systemName: player.repeatMode == .one ? "repeat.1" : "repeat")
@@ -373,15 +382,18 @@ struct NowPlayingView: View {
     }
 }
 
-// MARK: - System volume slider
-struct VolumeSlider: UIViewRepresentable {
-    func makeUIView(context: Context) -> MPVolumeView {
-        let view = MPVolumeView(frame: .zero)
-        view.showsRouteButton = true
-        view.tintColor = .white
-        return view
+// MARK: - AirPlay route button
+// Volume is left to the hardware buttons and the system HUD; this is just the route
+// picker the old MPVolumeView used to carry.
+struct AirPlayButton: UIViewRepresentable {
+    func makeUIView(context: Context) -> AVRoutePickerView {
+        let v = AVRoutePickerView()
+        v.tintColor = UIColor.white.withAlphaComponent(0.85)
+        v.activeTintColor = UIColor(Color.accentColor)
+        v.prioritizesVideoDevices = false
+        return v
     }
-    func updateUIView(_ uiView: MPVolumeView, context: Context) {}
+    func updateUIView(_ v: AVRoutePickerView, context: Context) {}
 }
 
 // MARK: - Queue (editable: reorder / remove / clear)

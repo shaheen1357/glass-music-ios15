@@ -119,7 +119,8 @@ struct LibraryView: View {
         if searching {
             if isCurrentTabEmpty { UnavailableView.search(text: query) }
         } else if library.tracks.isEmpty {
-            EmptyLibraryHint()
+            if library.hasLoadedOnce { EmptyLibraryHint() }
+            else { ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity).padding(.top, 60) }
         }
     }
 

@@ -37,7 +37,7 @@ struct HomeView: View {
                 if library.tracks.isEmpty {
                     if let p = sync.progressText {
                         ProgressView(p).frame(maxWidth: .infinity).padding(.top, 60)
-                    } else if library.isScanning {
+                    } else if library.isScanning || !library.hasLoadedOnce {
                         ProgressView("Scanning…").frame(maxWidth: .infinity).padding(.top, 60)
                     } else {
                         EmptyLibraryHint().padding(.top, 40)

@@ -11,6 +11,9 @@ final class LibraryStore: ObservableObject {
     @Published private(set) var albums: [Album] = []
     @Published private(set) var artists: [ArtistGroup] = []
     @Published private(set) var isScanning = false
+    // False until the first scan finishes, so a cold launch shows a spinner instead of
+    // flashing the "No music yet" empty state before anything has loaded.
+    @Published private(set) var hasLoadedOnce = false
     @Published private(set) var isFetchingArtwork = false
     // Server catalog (streamed), merged into `tracks` alongside local files.
     @Published private(set) var remoteTracks: [Track] = []
@@ -74,7 +77,7 @@ final class LibraryStore: ObservableObject {
     /// drop away. `force: true` re-parses everything (Settings → Rescan).
     func scan(force: Bool = false) async {
         isScanning = true
-        defer { isScanning = false }
+        defer { isScanning = false; hasLoadedOnce = true }
 
         // Instant: paint last session's library (local + server catalog) from cache
         // before touching disk — so browsing works offline and appears instantly.

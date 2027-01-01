@@ -653,12 +653,15 @@ final class SubsonicSync: ObservableObject {
         let stem = SubsonicCache.stem(sid)
         // Prefer the fast url-keyed check; fall back to the server id (via the snapshot)
         // for playlist placeholders whose url can't match the cache (a /pending path).
-        if SubsonicCache.isDownloaded(cacheURL) || dlStems.contains(stem) { return .downloaded }
+        // In-memory stem set first, disk fileExists only as the fallback: this runs
+        // per visible row on every scroll frame, so the disk hit has to be the rare
+        // path, not the default.
+        if dlStems.contains(stem) || SubsonicCache.isDownloaded(cacheURL) { return .downloaded }
         if pinnedIDs.contains(sid) {
             if failedIDs.contains(sid) { return .failed }
             if queuedIDs.contains(sid) { return isWaitingForWiFi(sid) ? .waiting : .downloading }
         }
-        return (SubsonicCache.cachedFile(for: cacheURL) != nil || cacheStems.contains(stem)) ? .cached : .streams
+        return (cacheStems.contains(stem) || SubsonicCache.cachedFile(for: cacheURL) != nil) ? .cached : .streams
     }
 
     /// Fraction downloaded so far for a song being downloaded for offline, else nil.
@@ -1023,7 +1026,9 @@ final class SubsonicSync: ObservableObject {
     /// always can; a song only on the server needs a connection.
     func canPlayNow(_ track: Track) -> Bool {
         if track.isRadio || SubsonicID.isRemote(track) {
-            return readyFile(for: track) != nil || !library.effectiveOffline
+            // Online is the common case and the cheap check — do it first so the disk
+        // lookup (readyFile) only runs when offline, not on every row while scrolling.
+        return !library.effectiveOffline || readyFile(for: track) != nil
         }
         return true
     }
